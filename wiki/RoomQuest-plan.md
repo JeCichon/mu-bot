@@ -23,9 +23,18 @@ Notes
 
 
 ## Next up (Nov 27)
-1. Sign-in experience (Google sign-in option; fewer email codes).
+1. Sign-in experience — "Continue with Google" button built in v0.20; needs the Google Cloud + Supabase setup (see google-signin-setup.md).
+   Then: who sees furniture shapes in each room (default shown, per-room hide switch).
 2. Every shared room enterable — start with the Bathroom.
 3. Fine-tune task creation (and smooth the color-change preview).
 
 ## Long-term
 - Use the space around personal rooms like a whiteboard: sticky notes, sections to move things together, arrows pointing at parts of a room.
+
+
+## v0.21 (Nov 28) — shared rooms you can enter
+- Corner pins 📌 in the house-map wall editor (pinned corners never move or drag; typing a wall length moves the far corner, or the near one if the far one is pinned).
+- Enter a shared room from its card. Bathroom starts with the measured counter (2 sinks), shower, toilet and trash can.
+- Each thing remembers who placed it, which way it faces, and whether it is owned (only the owner moves it). Walls are locked; members send the admin a change request.
+- Contents live in the cloud table `household_fixtures` (run `supabase_household_fixtures.sql`).
+- Next: hallway, then shared tasks on fixtures, a "pin angle" option for corners, pins in the personal room editor, hide/show Tasks button for the sister until the Tasks UX phase.

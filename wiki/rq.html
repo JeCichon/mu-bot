@@ -255,7 +255,7 @@ details.inside summary{cursor:pointer;color:var(--mute);font-size:13px}
 <div class="dlgback" id="syncdlg"><div class="dlg" role="dialog" aria-label="Sync" id="syncbody"></div></div>
 
 <script>
-const APP_VERSION = "0.20", APP_DATE = "2026-11-25";   // bump this every time the app changes — it shows next to the name so you can tell which copy a device is running
+const APP_VERSION = "0.21", APP_DATE = "2026-11-28";   // bump this every time the app changes — it shows next to the name so you can tell which copy a device is running
 "use strict";
 const KEY = "roomquest.v1";
 const $ = s => document.querySelector(s);
@@ -1596,6 +1596,7 @@ $("#file").addEventListener("change", e => {
 
 
 /* ---------- whole-house map: every room as a shape on one plan (1 unit = 1 inch). Rooms you haven't measured yet are dashed. ---------- */
+let fxRoom = null, fxSel = null, fxAsk = false, fxAskText = "", FX = {};
 let houseOn = false, hsel = null, hv = { cx: 200, cy: 200, w: 600 }, hAdd = { name: "", kind: "room", w: 120, l: 120 };
 const hsvg = $("#house"), HK = { room: "Room", hall: "Hallway", bath: "Bathroom", closet: "Closet", stairs: "Stairs", other: "Other" };
 let HH = null, hhData = null, hhMembers = [], hhMsg = "", hhBusy = false;       // the household you belong to (filled in after sign-in)
@@ -1633,6 +1634,7 @@ function hFit() {
 function hDims() { const r = stageRect(), w = hv.w, h = r.width ? w * r.height / r.width : w * .7; return { r, w, h, x: hv.cx - w / 2, y: hv.cy - h / 2, u: r.width ? w / r.width : 1 }; }
 function hPoint(e) { const d = hDims(); return { x: d.x + (e.clientX - d.r.left) * d.w / (d.r.width || 1), y: d.y + (e.clientY - d.r.top) * d.h / (d.r.height || 1) }; }
 const hsn = v => Math.round(v * 2) / 2;
+const hAn = (r, i) => !!(r && r.anch && r.anch.includes(i));      // a pinned corner never moves by itself
 /* tidy: any wall within `tol` degrees of straight (0, 45, 90, 135…) becomes exactly that; lengths shift a hair so the room still closes up */
 function hTidy(P, tol = 10) {
   const n = P.length, U = [], len = [], fixed = [];
@@ -1674,7 +1676,7 @@ function renderHouse() {
   el("rect", { x: d.x - 5000, y: d.y - 5000, width: d.w + 10000, height: d.h + 10000, fill: "url(#hgrid)", "data-hbg": 1 }, hsvg);
   const rooms = hList().slice().sort((a, b) => (a.id === hsel) - (b.id === hsel));
   rooms.forEach(r => {
-    const G = hGeom(r), P = G.pts; if (P.length < 3) return; const on = r.id === hsel, g = el("g", {}, hsvg);
+    const G = hGeom(r), P = G.pts; if (P.length < 3) return; const on = r.id === hsel, g = el("g", fxRoom && r.id !== fxRoom ? { opacity: .28 } : {}, hsvg);
     const pts = P.map(p => p.x + "," + p.y).join(" "), priv = r.privacy === "private";
     const fill = r.kind === "stairs" ? "url(#hhatch)" : priv ? "rgba(150,110,220,.30)" : "rgba(80,190,170,.28)";
     el("polygon", { points: pts, fill, stroke: on ? "#f2b84b" : priv ? "#a98ae6" : "#6fcfc0", "stroke-width": (on ? 3.5 : 2.5) * u, "stroke-linejoin": "round", "stroke-dasharray": r.measured ? "" : `${9 * u} ${6 * u}`, "data-hr": r.id, style: "cursor:pointer" }, g);
@@ -1689,12 +1691,14 @@ function renderHouse() {
     t.textContent = (hRO() && HH.roomKey === r.id ? "⭐ " : priv ? "🔒 " : "👪 ") + hName(r);
     const t2 = el("text", { x: c.x, y: c.y + 13 * u, "text-anchor": "middle", fill: "#98a0b3", "font-size": 10.5 * u, "font-family": "system-ui", stroke: "#0f1117", "stroke-width": 3 * u, "paint-order": "stroke", style: "pointer-events:none" }, g);
     t2.textContent = (r.measured ? "" : "≈ ") + area + " sq ft" + (priv && r.owner ? " · " + r.owner : "");
+    if (fxRoom === r.id) { t.setAttribute("display", "none"); t2.setAttribute("display", "none"); }
     if (on) {
       P.forEach((a, i) => { const b = P[(i + 1) % P.length], L = Math.hypot(b.x - a.x, b.y - a.y); if (L < 14) return;
         const tt = el("text", { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 + 4 * u, "text-anchor": "middle", fill: "#f2b84b", "font-size": 10 * u, "font-family": "system-ui", stroke: "#0f1117", "stroke-width": 3 * u, "paint-order": "stroke", style: "pointer-events:none" }, g); tt.textContent = +L.toFixed(1) + "″"; });
-      if (!r.link && hCanEdit()) P.forEach((p, i) => el("circle", { cx: p.x, cy: p.y, r: 9 * u, fill: "#f2b84b", stroke: "#13151b", "stroke-width": 2 * u, "data-hv": i, style: "cursor:grab" }, g));
+      if (!r.link && hCanEdit() && !fxRoom) P.forEach((p, i) => { const pin = hAn(r, i); el("circle", { cx: p.x, cy: p.y, r: 9 * u, fill: pin ? "#e5707e" : "#f2b84b", stroke: pin ? "#fff" : "#13151b", "stroke-width": (pin ? 2.5 : 2) * u, "data-hv": i, style: pin ? "cursor:not-allowed" : "cursor:grab" }, g); const nt = el("text", { x: p.x, y: p.y + 3.2 * u, "text-anchor": "middle", fill: "#13151b", "font-size": 9 * u, "font-family": "system-ui", "font-weight": 700, style: "pointer-events:none" }, g); nt.textContent = i + 1; });
     }
   });
+  if (fxRoom) fxDraw(u);
   if (!hList().length) { const t = el("text", { x: hv.cx, y: hv.cy, "text-anchor": "middle", fill: "#98a0b3", "font-size": 15 * u, "font-family": "system-ui" }, hsvg); t.textContent = hRO() ? "The house map is still being drawn" : "No rooms yet — add one from the panel"; }
 }
 /* gestures: tap selects · drag empty space or an unselected room pans · drag the selected room moves it · drag a gold dot reshapes it · pinch / wheel zooms */
@@ -1705,7 +1709,11 @@ hsvg.addEventListener("pointerdown", e => {
   if (hps.size === 2) { hEndDrag(); const [a, b] = [...hps.values()]; hg = { type: "pinch", d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, w0: hv.w }; return; }
   if (hps.size > 2) return;
   const hvEl = e.target.closest("[data-hv]"), hr = e.target.closest("[data-hr]"), p0 = hPoint(e), base = { sx: e.clientX, sy: e.clientY, cx0: hv.cx, cy0: hv.cy, moved: false, p0 };
-  if (hvEl && hsel && hCanEdit()) hg = { ...base, type: "vert", idx: +hvEl.dataset.hv, before: snapshot() };
+  if (fxRoom) { const fe = e.target.closest("[data-fxi]"), it = fe && fxItems(fxRoom).find(x => x.id === fe.dataset.fxi);
+    if (it) { const ok = fxEditing() && fxCan(it); hg = { ...base, type: ok ? "fx" : "pan", tap: null, tapfx: it.id, fid: it.id, orig: { x: it.x, y: it.y } }; if (ok) { fxSel = it.id; renderPanel(); } } else hg = { ...base, type: "pan", tap: null };
+    return; }
+  if (hvEl && hsel && hCanEdit() && hAn(hRoom(hsel), +hvEl.dataset.hv)) { hNote = "Corner " + (+hvEl.dataset.hv + 1) + " is pinned 📌 — un-pin it in the list to move it."; hg = { ...base, type: "pan", tap: null }; renderPanel(); }
+  else if (hvEl && hsel && hCanEdit()) hg = { ...base, type: "vert", idx: +hvEl.dataset.hv, before: snapshot() };
   else if (hr && hr.dataset.hr === hsel && hCanEdit()) { const r = hRoom(hsel); hg = { ...base, type: "move", before: snapshot(), orig: r.link ? { x: r.link.x, y: r.link.y } : r.pts.map(p => ({ ...p })) }; }
   else hg = { ...base, type: "pan", tap: hr ? hr.dataset.hr : null };
 });
@@ -1717,15 +1725,18 @@ hsvg.addEventListener("pointermove", e => {
   const dx = e.clientX - hg.sx, dy = e.clientY - hg.sy; if (!hg.moved && Math.hypot(dx, dy) < 6) return; hg.moved = true;
   const d = hDims();
   if (hg.type === "pan") { hv.cx = hg.cx0 - dx * d.w / (d.r.width || 1); hv.cy = hg.cy0 - dy * d.h / (d.r.height || 1); renderHouse(); return; }
+  if (hg.type === "fx") { const R = hRoom(fxRoom), it = R && fxItems(fxRoom).find(x => x.id === hg.fid); if (!it) return; const fr = fxFrame(R), a = fxLocal(fr, hPoint(e)), b = fxLocal(fr, hg.p0); it.x = hsn(hg.orig.x + a.x - b.x); it.y = hsn(hg.orig.y + a.y - b.y); renderHouse(); return; }
   const p = hPoint(e), r = hRoom(hsel); if (!r) return;
   if (hg.type === "move") { const mx = p.x - hg.p0.x, my = p.y - hg.p0.y; if (r.link) { r.link.x = hsn(hg.orig.x + mx); r.link.y = hsn(hg.orig.y + my); } else r.pts.forEach((q, i) => { q.x = hsn(hg.orig[i].x + mx); q.y = hsn(hg.orig[i].y + my); }); }
   if (hg.type === "vert") { r.pts[hg.idx].x = hsn(p.x); r.pts[hg.idx].y = hsn(p.y); }
   renderHouse();
 });
-function hEndDrag() { if (hg && (hg.type === "move" || hg.type === "vert") && hg.moved) { pushUndo(hg.type === "move" ? "Move room" : "Move a corner", hg.before); save(); renderPanel(); } hg = null; }
+function hEndDrag() { if (hg && hg.type === "fx") { if (hg.moved) { const it = fxItems(fxRoom).find(x => x.id === hg.fid); if (it) it.t = Date.now(); renderPanel(); } hg = null; return; }
+  if (hg && (hg.type === "move" || hg.type === "vert") && hg.moved) { pushUndo(hg.type === "move" ? "Move room" : "Move a corner", hg.before); save(); renderPanel(); } hg = null; }
 function hUp(e) {
   if (!hps.has(e.pointerId)) return; hps.delete(e.pointerId);
   if (hg && hg.type === "pinch") { if (hps.size < 2) hg = null; return; }
+  if (hg && fxRoom && !hg.moved && (hg.type === "pan" || hg.type === "fx")) { fxSel = hg.tapfx || null; hg = null; renderPanel(); renderHouse(); return; }
   if (hg && hg.type === "pan" && !hg.moved) { hsel = hg.tap; hg = null; render(); return; }
   if (hg && (hg.type === "move" || hg.type === "vert") && !hg.moved && hg.type === "move") { hg = null; return; }
   hEndDrag();
@@ -1739,7 +1750,8 @@ hsvg.addEventListener("wheel", e => { e.preventDefault(); e.stopPropagation(); h
 $(".hzoom").addEventListener("click", e => { const b = e.target.closest("[data-hzoom]"); if (!b) return; const r = stageRect(), z = b.dataset.hzoom; if (z === "fit") { hFit(); renderHouse(); } else hZoom(z === "in" ? 1.4 : 1 / 1.4, r.left + r.width / 2, r.top + r.height / 2); });
 
 /* ---------- the panel ---------- */
-function housePanel() {
+function housePanel() { return fxRoom ? fxPanel() : housePanel0(); }
+function housePanel0() {
   if (hRO()) return houseMemberPanel();
   if (HH && !S.house.edit) return houseViewPanel();
   const H = S.house, r = hsel && hRoom(hsel);
@@ -1772,8 +1784,8 @@ function hCard(r) {
     <div class="row"><button class="small" data-hact="hrot" data-d="-90">⟲ 90°</button><button class="small" data-hact="hrot" data-d="-5">⟲ 5°</button><button class="small" data-hact="hrot" data-d="5">5° ⟳</button><button class="small" data-hact="hrot" data-d="90">90° ⟳</button></div>`;
   if (lk) h += `<p class="hint" style="margin:10px 0 6px">This is your detailed room — its walls, doors and furniture are edited in the room view.</p><div class="row"><button class="primary" data-hact="hopen">Open this room ▸</button><button class="small danger" data-hact="hdel">Take off the map</button></div>`;
   else {
-    h += `<div class="row" style="margin-top:10px"><button class="small" data-hact="htidy">✨ Tidy angles</button></div><div class="hint" style="margin:12px 0 4px"><b>Walls</b> · type a length to move the next corner</div>` + P.map((p, i) => { const q = P[(i + 1) % P.length], L = +Math.hypot(q.x - p.x, q.y - p.y).toFixed(1);
-      return `<div class="item"><span class="hint" style="margin:0;width:22px">${i + 1}</span><input type="number" inputmode="decimal" data-hf="elen" data-i="${i}" value="${L}"><span class="hint" style="margin:0">″</span>
+    h += `<div class="row" style="margin-top:10px"><button class="small" data-hact="htidy">✨ Tidy angles</button></div><div class="hint" style="margin:12px 0 4px"><b>Corners &amp; walls</b> · tap a corner number to pin it 📌 so it never moves. Type a wall length and the far corner moves; if that one is pinned, the near corner moves instead.</div>` + P.map((p, i) => { const q = P[(i + 1) % P.length], L = +Math.hypot(q.x - p.x, q.y - p.y).toFixed(1);
+      return `<div class="item"><button class="small" data-hact="hanc" data-i="${i}" style="min-width:52px;${hAn(r, i) ? "border-color:#e5707e;color:#e5707e" : ""}" title="${hAn(r, i) ? "Pinned: this corner stays exactly where it is. Tap to un-pin." : "Tap to pin this corner so it stays put."}">${hAn(r, i) ? "📌" : "○"} ${i + 1}</button><input type="number" inputmode="decimal" data-hf="elen" data-i="${i}" value="${L}"><span class="hint" style="margin:0">″ to ${(i + 1) % P.length + 1}</span>
         <button class="small" data-hact="haddv" data-i="${i}" title="Add a corner after this one">＋</button><button class="small danger" data-hact="hdelv" data-i="${i}" ${P.length <= 3 ? "disabled" : ""} aria-label="Delete corner">✕</button></div>`; }).join("");
     const wallOpts = s => P.map((p, i) => `<option value="${i}" ${s === i ? "selected" : ""}>Wall ${i + 1}</option>`).join("");
     h += `<div class="hint" style="margin:12px 0 4px"><b>Doors &amp; openings</b></div>` + (r.openings || []).map(o => `<div class="card" style="margin:6px 0"><div class="item">
@@ -1787,7 +1799,7 @@ function hCard(r) {
 }
 function hInfo(r) {
   const mine = HH && r.id === HH.roomKey, own = hRO() ? mine : !!r.link, who = r.privacy === "private" ? "🔒 Private" + (r.owner ? " · " + esc(r.owner) : "") : "👪 Shared", ar = Math.round(hArea(hGeom(r).pts) / 144);
-  return `<div class="card"><b>${hRO() && mine ? "⭐ " : ""}${esc(hName(r))}</b><p class="hint" style="margin:4px 0 ${own ? 10 : 0}px">${HK[r.kind] || "Room"} · ${who} · ${r.measured ? "measured" : "not measured yet"} · ${r.measured ? "" : "about "}${ar} sq ft</p>${own ? (hRO() && !S.room ? `<button class="primary" data-mapshape="1">🔓 Unlock my door</button>` : `<button class="primary" data-hact="hopen">Enter room ▸</button>`) : ""}</div>`;
+  return `<div class="card"><b>${hRO() && mine ? "⭐ " : ""}${esc(hName(r))}</b><p class="hint" style="margin:4px 0 ${own ? 10 : 0}px">${HK[r.kind] || "Room"} · ${who} · ${r.measured ? "measured" : "not measured yet"} · ${r.measured ? "" : "about "}${ar} sq ft</p>${own ? (hRO() && !S.room ? `<button class="primary" data-mapshape="1">🔓 Unlock my door</button>` : `<button class="primary" data-hact="hopen">Enter room ▸</button>`) : (HH && r.privacy !== "private" && !r.link && !S.house.edit && r.pts && r.pts.length >= 3 && r.kind !== "stairs" ? `<button class="primary" style="margin-top:10px" data-fx="enter" data-id="${r.id}">🚪 Enter ${esc(r.name)} ▸</button>` : "")}</div>`;
 }
 function houseViewPanel() {          // the admin looking at the map (not editing it)
   const r = hsel && hRoom(hsel);
@@ -1846,7 +1858,7 @@ document.addEventListener("click", e => {
   (STARTERS[HH.roomKey] || []).forEach(([name, x, y, w, h, ht, shape, kind]) => S.furniture.push({ id: uid(), name, x: inU(x), y: inU(y), w: w * 10, h: h * 10, shape, kind, type: "furniture", rot: 0, face: 0, locked: false, ht, z: 0, level: "floor", onId: null, odx: 0, ody: 0, orot: 0 }));
   setupOpen = false; mode = "layout"; sel = null; editWalls = false; houseOn = false; pushUndo("Use the house map shape", b4); save(); render(); fitView(); renderMap();
 });
-const HLBL = { hsel: "", hadd: "Add room", hlink: "Add my room to the map", htpl: "Floor sketch template", hrot: "Turn room", hopen: "", hdel: "Remove room", haddv: "Add a corner", hdelv: "Delete a corner", hdelo: "Remove door", haddo: "Add door", htidy: "Tidy angles", htidyall: "Tidy all angles" };
+const HLBL = { hanc: "Pin a corner", hsel: "", hadd: "Add room", hlink: "Add my room to the map", htpl: "Floor sketch template", hrot: "Turn room", hopen: "", hdel: "Remove room", haddv: "Add a corner", hdelv: "Delete a corner", hdelo: "Remove door", haddo: "Add door", htidy: "Tidy angles", htidyall: "Tidy all angles" };
 $("#panel").addEventListener("click", e => { if (!houseOn) return; flushTyping(); const b = e.target.closest("[data-hact]"); if (b) pre = { before: snapshot(), label: HLBL[b.dataset.hact] || "Change" }; }, true);
 $("#panel").addEventListener("click", e => {
   if (!houseOn) return; const b = e.target.closest("[data-hact]"); if (!b) return; hNote = ""; const a = b.dataset.hact, H = S.house, r = hsel && hRoom(hsel), i = +b.dataset.i; if ((hRO() || !hCanEdit()) && a !== "hsel" && a !== "hopen") return;
@@ -1860,11 +1872,12 @@ $("#panel").addEventListener("click", e => {
   else if (a === "hopen") { houseOn = false; mode = "layout"; setupOpen = false; }
   else if (r && a === "hdel") { H.rooms = H.rooms.filter(x => x.id !== r.id); hsel = null; }
   else if (r && a === "hrot") { const d = +b.dataset.d; if (r.link) r.link.rot = ((r.link.rot || 0) + d + 360) % 360; else { const c = hCentroid(r.pts), t = d * Math.PI / 180, co = Math.cos(t), si = Math.sin(t); r.pts = r.pts.map(p => ({ x: +(c.x + (p.x - c.x) * co - (p.y - c.y) * si).toFixed(1), y: +(c.y + (p.x - c.x) * si + (p.y - c.y) * co).toFixed(1) })); } }
-  else if (r && a === "haddv") { const p = r.pts[i], q = r.pts[(i + 1) % r.pts.length]; r.pts.splice(i + 1, 0, { x: +((p.x + q.x) / 2).toFixed(1), y: +((p.y + q.y) / 2).toFixed(1) }); r.openings.forEach(o => { if (o.edge > i) o.edge++; }); }
-  else if (r && a === "hdelv" && r.pts.length > 3) { r.pts.splice(i, 1); r.openings.forEach(o => { if (o.edge > i) o.edge--; else if (o.edge === i) o.edge = Math.max(0, i - 1); }); r.openings.forEach(o => { if (o.edge >= r.pts.length) o.edge = r.pts.length - 1; }); }
+  else if (r && a === "hanc") { r.anch = r.anch || []; if (r.anch.includes(i)) r.anch = r.anch.filter(k => k !== i); else r.anch.push(i); hNote = r.anch.includes(i) ? `Corner ${i + 1} is pinned 📌` : `Corner ${i + 1} is free to move`; }
+  else if (r && a === "haddv") { r.anch = (r.anch || []).map(k => k > i ? k + 1 : k); const p = r.pts[i], q = r.pts[(i + 1) % r.pts.length]; r.pts.splice(i + 1, 0, { x: +((p.x + q.x) / 2).toFixed(1), y: +((p.y + q.y) / 2).toFixed(1) }); r.openings.forEach(o => { if (o.edge > i) o.edge++; }); }
+  else if (r && a === "hdelv" && r.pts.length > 3) { r.anch = (r.anch || []).filter(k => k !== i).map(k => k > i ? k - 1 : k); r.pts.splice(i, 1); r.openings.forEach(o => { if (o.edge > i) o.edge--; else if (o.edge === i) o.edge = Math.max(0, i - 1); }); r.openings.forEach(o => { if (o.edge >= r.pts.length) o.edge = r.pts.length - 1; }); }
   else if (a === "htidy" || a === "htidyall") {
     const list = a === "htidy" ? (r && !r.link ? [r] : []) : H.rooms.filter(x => !x.link); let done = 0;
-    list.forEach(x => { const T = hTidy(x.pts); if (T && canon(T) !== canon(x.pts)) { x.pts = T; done++; } });
+    list.forEach(x => { if (x.anch && x.anch.length) return; const T = hTidy(x.pts); if (T && canon(T) !== canon(x.pts)) { x.pts = T; done++; } });
     hNote = done ? `Straightened ${done} room${done === 1 ? "" : "s"}. Undo brings the old shape back.` : "Nothing to straighten — those walls are already as square as they can be.";
   }
   else if (r && a === "hdelo") r.openings = r.openings.filter(o => o.id !== b.dataset.id);
@@ -1894,7 +1907,10 @@ function hApply(k, t, final) {
   if (k === "name") { if (r.link && S.room) S.room.name = v; r.name = v; }
   else if (k === "kind") r.kind = v; else if (k === "priv") { r.privacy = v; need = true; } else if (k === "owner") r.owner = v; else if (k === "measured") r.measured = !!v;
   else if (k === "ceil") { if (n > 0) { r.ceiling = n; if (r.link && S.room) S.room.ceiling = n; } }
-  else if (k === "elen") { const i = +t.dataset.i, P = r.pts, p = P[i], j = (i + 1) % P.length, q = P[j], L = Math.hypot(q.x - p.x, q.y - p.y) || 1; if (n > 0) { const dx = (q.x - p.x) / L * n, dy = (q.y - p.y) / L * n; P[j] = { x: +(p.x + dx).toFixed(1), y: +(p.y + dy).toFixed(1) }; } }
+  else if (k === "elen") { const i = +t.dataset.i, P = r.pts, p = P[i], j = (i + 1) % P.length, q = P[j], L = Math.hypot(q.x - p.x, q.y - p.y) || 1;
+    if (n > 0) { if (hAn(r, i) && hAn(r, j)) { hNote = `Corners ${i + 1} and ${j + 1} are both pinned 📌 — un-pin one so the wall can change.`; need = true; }
+      else if (!hAn(r, j)) { const dx = (q.x - p.x) / L * n, dy = (q.y - p.y) / L * n; P[j] = { x: +(p.x + dx).toFixed(1), y: +(p.y + dy).toFixed(1) }; }
+      else { const dx = (p.x - q.x) / L * n, dy = (p.y - q.y) / L * n; P[i] = { x: +(q.x + dx).toFixed(1), y: +(q.y + dy).toFixed(1) }; } } }
   else { const o = (r.openings || []).find(x => x.id === t.dataset.id); if (!o) return;
     if (k === "otype") { o.type = v; if (v === "open") { o.h = 96; o.sill = 0; } need = true; } else if (k === "oedge") o.edge = +v; else if (k === "oat" && !isNaN(n)) o.at = n; else if (k === "owid" && n > 0) o.w = n; }
   save(); renderHouse(); if (final || need) { if (pDown) pend = true; else renderPanel(); }
@@ -1907,8 +1923,131 @@ document.addEventListener("pointercancel", () => { pDown = false; });
 $("#panel").addEventListener("input", e => { if (houseOn && e.target.dataset.hf && e.target.matches("input:not([type=checkbox])")) hApply(e.target.dataset.hf, e.target, false); });
 $("#panel").addEventListener("change", e => { if (houseOn && e.target.dataset.hf) hApply(e.target.dataset.hf, e.target, true); });
 
+
+/* ---------- shared rooms: step inside, see the fixtures (sinks, toilet, shower…), kept in the cloud for the whole house ---------- */
+const FXK = { counter: { n: "Sink counter", w: 58, d: 22, h: 32.5, c: "#8fb8e8" }, toilet: { n: "Toilet", w: 17, d: 28, h: 31, c: "#dfe3ec" }, shower: { n: "Shower", w: 59, d: 29, h: 78, c: "#7fd0e0" }, trash: { n: "Trash can", w: 11, d: 11, h: 14, c: "#a3a9b5", round: 1 }, thing: { n: "Something else", w: 24, d: 24, h: 30, c: "#c9b27c" } };
+const fxMe = () => { const mine = HH && ((HH.roomKey && hRoom(HH.roomKey)) || (HH.role === "admin" && S.house.rooms.find(r => r.link && r.owner))), em = ((auth && auth.email) || "someone").split("@")[0]; return { id: (auth && (auth.uid || auth.email)) || "local", name: (mine && mine.owner) || em.charAt(0).toUpperCase() + em.slice(1) }; };
+const fxGet = id => FX[id] || (FX[id] = { items: null, reqs: [], at: null, loaded: false, editing: false, base: null, confirm: "", note: "", state: "" });
+const fxEditing = () => !!(fxRoom && fxGet(fxRoom).editing);
+const fxCan = it => !it.oid || it.oid === fxMe().id;
+function fxFrame(r) { const P = hGeom(r).pts, a = Math.atan2(P[1].y - P[0].y, P[1].x - P[0].x); return { x: P[0].x, y: P[0].y, a, deg: a * 180 / Math.PI, c: Math.cos(a), s: Math.sin(a) }; }
+const fxWorld = (f, x, y) => ({ x: f.x + x * f.c - y * f.s, y: f.y + x * f.s + y * f.c });
+const fxLocal = (f, p) => { const dx = p.x - f.x, dy = p.y - f.y; return { x: dx * f.c + dy * f.s, y: -dx * f.s + dy * f.c }; };
+function fxDefaults(r) {            // the bathroom starts with what was measured: counter on the mirror wall, shower in the corner, toilet in its nook, trash by the door
+  if (r.kind !== "bath") return [];
+  const mk = (id, k, name, x, y, rot, extra) => ({ id, k, name, x, y, w: FXK[k].w, d: FXK[k].d, h: FXK[k].h, rot, by: "Room setup", t: 1, ...(extra || {}) });
+  return [mk("s-counter", "counter", "Sink counter (2 sinks)", 29.5, 11, 0, { w: 59 }), mk("s-shower", "shower", "Shower", 104.5, 58.5, 90), mk("s-toilet", "toilet", "Toilet", 37.8, 87.4, 133.5), mk("s-trash", "trash", "Trash can", -8, 50, 0)];
+}
+const fxAll = id => { const f = fxGet(id), r = hRoom(id); return f.items || (r ? fxDefaults(r) : []); };
+const fxItems = id => fxAll(id).filter(x => !x.del);
+function fxFacing(r, it) { const th = (it.rot + fxFrame(r).deg) * Math.PI / 180, vx = -Math.sin(th), vy = Math.cos(th), b = (Math.atan2(vx, -vy) * 180 / Math.PI + 360) % 360; return ["up ↑", "up-right ↗", "right →", "down-right ↘", "down ↓", "down-left ↙", "left ←", "up-left ↖"][Math.round(b / 45) % 8]; }
+function fxFit(id) { const r = hRoom(id), P = hGeom(r).pts, xs = P.map(p => p.x), ys = P.map(p => p.y), rc = stageRect(), ar = rc.width ? rc.height / rc.width : .7, pad = 22, x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  hv = { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, w: Math.max(x1 - x0 + pad * 2, (y1 - y0 + pad * 2) / ar) }; }
+function fxDraw(u) {
+  const R = hRoom(fxRoom); if (!R || hGeom(R).pts.length < 3) return; const fr = fxFrame(R), g = el("g", {}, hsvg);
+  fxItems(fxRoom).forEach(it => {
+    const K = FXK[it.k] || FXK.thing, on = it.id === fxSel, w = it.w, d = it.d, ig = el("g", { "data-fxi": it.id, transform: `translate(${fr.x} ${fr.y}) rotate(${fr.deg}) translate(${it.x} ${it.y}) rotate(${it.rot})`, style: "cursor:" + (fxEditing() && fxCan(it) ? "grab" : "pointer") }, g);
+    const st = { fill: K.c, "fill-opacity": .32, stroke: on ? "#f2b84b" : K.c, "stroke-width": (on ? 2.6 : 1.4) * u };
+    if (K.round) el("ellipse", { cx: 0, cy: 0, rx: w / 2, ry: d / 2, ...st }, ig); else el("rect", { x: -w / 2, y: -d / 2, width: w, height: d, rx: 1.5, ...st }, ig);
+    const dk = { fill: "none", stroke: K.c, "stroke-width": 1 * u, "stroke-opacity": .9 };
+    if (it.k === "counter") [-.25, .25].forEach(f => el("ellipse", { cx: w * f, cy: -d * .05, rx: Math.min(w * .17, 8), ry: Math.min(d * .3, 6), ...dk }, ig));
+    if (it.k === "toilet") { el("rect", { x: -w / 2 + 1, y: -d / 2 + 1, width: w - 2, height: d * .28, ...dk }, ig); el("ellipse", { cx: 0, cy: d * .12, rx: w * .38, ry: d * .3, ...dk }, ig); }
+    if (it.k === "shower") { el("rect", { x: -w / 2 + 3, y: -d / 2 + 3, width: w - 6, height: d - 6, ...dk }, ig); el("circle", { cx: 0, cy: 0, r: 2.2, ...dk }, ig); }
+    el("path", { d: `M${-3.5} ${d / 2 - 5} L${3.5} ${d / 2 - 5} L0 ${d / 2 - .5} Z`, fill: on ? "#f2b84b" : "#ebe7de", "fill-opacity": .85 }, ig);       // the little arrow is the front
+    const c = fxWorld(fr, it.x, it.y), t = el("text", { x: c.x, y: c.y + 3 * u, "text-anchor": "middle", fill: "#ebe7de", "font-size": 10 * u, "font-family": "system-ui", "font-weight": 600, stroke: "#0f1117", "stroke-width": 3 * u, "paint-order": "stroke", style: "pointer-events:none" }, g);
+    t.textContent = (it.k === "trash" ? "🗑" : it.name) + (it.oid ? " 🔒" : "");
+  });
+}
+async function fxLoad(id, force) {
+  if (!auth || !HH) return; const f = fxGet(id); if (f.editing && !force) return;
+  const r = await sb("/rest/v1/household_fixtures?household_id=eq." + HH.id + "&room_id=eq." + encodeURIComponent(id) + "&select=data,updated_at");
+  if (!r.ok) { f.state = r.status === 404 || (r.json && /relation|schema cache/i.test(JSON.stringify(r.json))) ? "cloud table missing — run the new SQL step" : "offline"; if (fxRoom === id) hhRepaint2(); return; }
+  if (f.editing && !force) return; const row = Array.isArray(r.json) && r.json[0];
+  f.loaded = true; f.state = ""; if (row) { f.items = (row.data && row.data.items) || []; f.reqs = (row.data && row.data.reqs) || []; f.at = row.updated_at; } else { f.at = null; }
+  if (fxRoom === id) hhRepaint2();
+}
+function hhRepaint2() { const a = document.activeElement; if (a && a.closest && a.closest("#panel") && a.matches("input,select,textarea")) return; if (houseOn) { renderPanel(); renderHouse(); renderBar(); } }
+function fxMerge(mine, theirs) {
+  const m = new Map(); (theirs || []).forEach(x => m.set(x.id, x)); (mine || []).forEach(x => { const o = m.get(x.id); if (!o || (x.t || 0) >= (o.t || 0)) m.set(x.id, x); }); return [...m.values()];
+}
+function fxMergeReqs(mine, theirs) { const m = new Map(); (theirs || []).forEach(x => m.set(x.id, x)); (mine || []).forEach(x => { const o = m.get(x.id); m.set(x.id, o ? { ...x, done: x.done || o.done } : x); }); return [...m.values()]; }
+async function fxSave(id, tries = 0) {
+  const f = fxGet(id); if (!auth || !HH) return false; f.state = "saving…";
+  const body = { items: fxAll(id), reqs: f.reqs || [] }; let r;
+  if (f.at) r = await sb("/rest/v1/household_fixtures?household_id=eq." + HH.id + "&room_id=eq." + encodeURIComponent(id) + "&updated_at=eq." + encodeURIComponent(f.at), { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify({ data: body, updated_at: new Date().toISOString() }) });
+  else r = await sb("/rest/v1/household_fixtures", { method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify({ household_id: HH.id, room_id: id, data: body }) });
+  const row = r.ok && Array.isArray(r.json) && r.json[0];
+  if (row) { f.at = row.updated_at; f.state = ""; return true; }
+  if ((r.ok || r.status === 409) && tries < 2) {              // somebody saved first: fold their changes in (newest change to each thing wins) and try again
+    const g = await sb("/rest/v1/household_fixtures?household_id=eq." + HH.id + "&room_id=eq." + encodeURIComponent(id) + "&select=data,updated_at");
+    if (g.ok && Array.isArray(g.json)) { const t = g.json[0]; if (t) { f.items = fxMerge(fxAll(id), t.data && t.data.items); f.reqs = fxMergeReqs(f.reqs, t.data && t.data.reqs); f.at = t.updated_at; } else f.at = null; return fxSave(id, tries + 1); }
+  }
+  f.state = r.status === 404 ? "cloud table missing — run the new SQL step" : "couldn't save"; return false;
+}
+function fxTick() { if (fxRoom && houseOn && auth && HH && !fxEditing() && !document.hidden) fxLoad(fxRoom); }
+setInterval(fxTick, 20000);
+function fxPanel() {
+  const id = fxRoom, r = hRoom(id); if (!r) { fxRoom = null; return housePanel0(); }
+  const f = fxGet(id), me = fxMe(), ed = f.editing, adm = !hRO(), items = fxItems(id), sel = items.find(x => x.id === fxSel), openReqs = (f.reqs || []).filter(q => !q.done);
+  let h = `<div class="row"><button class="small" data-fx="leave">← Back to the house map</button></div><h2 style="margin-top:8px">🚪 ${esc(hName(r))}</h2><p class="hint">${HK[r.kind] || "Room"} · 👪 Shared by the whole house · ${r.measured ? "measured" : "not measured yet"}${f.state ? " · " + esc(f.state) : ""}</p>${f.note ? `<p class="hint" style="color:var(--ink)">${esc(f.note)}</p>` : ""}`;
+  h += `<div class="card"><b>${r.measured ? "🔒 Confirmed measured" : "Walls not measured yet"}</b><p class="hint" style="margin:4px 0 8px">${r.measured ? "The walls are locked so everyone sees the same room." : "Only the admin changes the walls."}</p>`
+    + (adm ? `<button class="small" data-fx="walls">Edit the walls on the house map</button>`
+      : ed ? `<p class="hint" style="margin:0">Save or discard your fixture changes first, then you can send a request.</p>`
+      : fxAsk ? `<textarea data-fxf="ask" rows="3" placeholder="What should change? e.g. the mirror wall is really 60 inches" style="width:100%;box-sizing:border-box;background:#1b1f2b;color:inherit;border:1px solid #3a4050;border-radius:8px;padding:8px;font:inherit">${esc(fxAskText)}</textarea><div class="row"><button class="primary small" data-fx="sendreq">Send to the admin</button><button class="small" data-fx="askno">Cancel</button></div>`
+      : `<button class="small" data-fx="ask">Walls are locked · send the admin a change request</button>`)
+    + (openReqs.length ? `<div class="hint" style="margin:10px 0 4px"><b>Open requests</b></div>` + openReqs.map(q => `<div class="item"><span style="flex:1;min-width:0;overflow-wrap:anywhere">${esc(q.text)}<br><span class="hint" style="margin:0">${esc(q.by || "someone")}</span></span>${adm && !ed ? `<button class="small" data-fx="reqdone" data-id="${q.id}">Done ✓</button>` : ""}</div>`).join("") : "") + `</div>`;
+  const conf = f.confirm === "save" ? `<p style="margin:10px 0 8px">Save these changes? Everyone in the house will see them.</p><div class="row"><button class="primary" data-fx="saveyes">Yes, save</button><button class="small" data-fx="keep">Keep editing</button></div>`
+    : f.confirm === "discard" ? `<p style="margin:10px 0 8px">Throw away everything you changed since you pressed Edit?</p><div class="row"><button class="danger" data-fx="discardyes">Yes, discard</button><button class="small" data-fx="keep">Keep editing</button></div>`
+    : `<div class="row"><button class="primary" data-fx="save">Save…</button><button class="small" data-fx="discard">Discard</button></div>`;
+  if (!ed) h += `<div class="row"><button class="primary" data-fx="edit">✏️ Edit what's in the room</button></div><p class="hint">Add, move or turn things. Nothing changes for anyone until you save. Tap anything on the map to see who placed it.</p>`;
+  else h += `<div class="card" style="border-color:#f2b84b"><b>✏️ Editing</b><p class="hint" style="margin:4px 0 0">Drag things on the map. Changes stay here until you save.</p>${conf}</div><div class="hint" style="margin:8px 0 4px"><b>Add something</b></div><div class="row">${Object.entries(FXK).map(([k, v]) => `<button class="small" data-fx="add" data-k="${k}">+ ${v.n}</button>`).join("")}</div>`;
+  h += `<div class="row" style="margin-top:12px">${items.map(x => `<span class="chip ${x.id === fxSel ? "on" : ""}" data-fx="pick" data-id="${x.id}">${x.oid ? "🔒" : ""} ${esc(x.name)}</span>`).join("") || '<span class="hint">Nothing in here yet.</span>'}</div>`;
+  if (sel) {
+    const can = fxCan(sel), field = (k, label) => `<label>${label}<input type="number" inputmode="decimal" data-fxf="${k}" value="${sel[k]}"></label>`;
+    h += `<div class="card"><b>${esc(sel.name)}</b>${sel.oid ? " 🔒" : ""}<p class="hint" style="margin:6px 0 0">Placed by ${esc(sel.by || "someone")}<br>Facing ${fxFacing(r, sel)}<br>${sel.oid ? "Owned by " + esc(sel.on || "someone") + " — only they can move it" : "Shared — anyone can move it"}<br>${sel.w}″ wide × ${sel.d}″ deep × ${sel.h}″ high</p>`;
+    if (ed && can) h += `<label style="margin-top:10px">Name<input data-fxf="name" value="${esc(sel.name)}"></label>
+      <div class="hint" style="margin:6px 0 4px"><b>Turn it</b> (the arrow on the map is its front)</div><div class="row"><button class="small" data-fx="rot" data-d="-90">⟲ 90°</button><button class="small" data-fx="rot" data-d="-5">⟲ 5°</button><button class="small" data-fx="rot" data-d="5">5° ⟳</button><button class="small" data-fx="rot" data-d="90">90° ⟳</button></div>
+      <div class="two">${field("w", "Width across the front (in)")}${field("d", "Depth front to back (in)")}</div>${field("h", "Height (in)")}
+      <label class="chk"><input type="checkbox" data-fxf="own" ${sel.oid ? "checked" : ""}> This one is mine — only I can move it</label>
+      <div class="row"><button class="small danger" data-fx="del">Remove from the room</button></div>`;
+    else if (ed && !can) h += `<p class="hint" style="margin:8px 0 0">You can look, but only ${esc(sel.on || "its owner")} can move it.</p>`;
+    h += `</div>`;
+  }
+  return h;
+}
+function fxApply(k, t, final) {
+  const f = fxGet(fxRoom); if (k === "ask") { fxAskText = t.value; return; }
+  if (!f.editing) return; const it = fxItems(fxRoom).find(x => x.id === fxSel); if (!it || !fxCan(it)) return; const v = t.type === "checkbox" ? t.checked : t.value, n = parseFloat(v);
+  if (k === "name") it.name = v; else if ((k === "w" || k === "d" || k === "h") && n > 0) it[k] = n; else if (k === "own") { const me = fxMe(); if (v) { it.oid = me.id; it.on = me.name; } else { delete it.oid; delete it.on; } }
+  it.t = Date.now(); renderHouse(); if (final || k === "own") { if (pDown) pend = true; else renderPanel(); }
+}
+async function fxAct(b) {
+  const a = b.dataset.fx, f = fxRoom ? fxGet(fxRoom) : null, r = fxRoom && hRoom(fxRoom);
+  if (a === "enter") { const R = hRoom(b.dataset.id); if (!R) return; fxRoom = R.id; hsel = R.id; fxSel = null; fxAsk = false; fxGet(R.id).note = ""; fxFit(R.id); renderBar(); renderPanel(); renderHouse(); fxLoad(R.id); return; }
+  if (a === "leave") { fxRoom = null; fxSel = null; hFit(); renderBar(); renderPanel(); renderHouse(); return; }
+  if (!f || !r) return; f.note = "";
+  if (a === "pick") fxSel = fxSel === b.dataset.id ? null : b.dataset.id;
+  else if (a === "edit") { f.base = JSON.stringify({ i: f.items, r: f.reqs }); if (!f.items) f.items = JSON.parse(JSON.stringify(fxDefaults(r))); f.editing = true; f.confirm = ""; }
+  else if (a === "save") f.confirm = "save"; else if (a === "discard") f.confirm = "discard"; else if (a === "keep") f.confirm = "";
+  else if (a === "discardyes") { const o = JSON.parse(f.base || "{}"); f.items = o.i || null; f.reqs = o.r || []; f.editing = false; f.base = null; f.confirm = ""; f.note = "Changes thrown away — the room is as it was."; }
+  else if (a === "saveyes") { f.confirm = ""; f.note = "Saving…"; renderPanel(); const ok = await fxSave(fxRoom); if (ok) { f.editing = false; f.base = null; f.note = "Saved ✓ Everyone in the house sees this now."; } else f.note = "Couldn't save yet (" + f.state + "). You're still editing — nothing is lost."; }
+  else if (a === "add") { const K = FXK[b.dataset.k], c = hCentroid(hGeom(r).pts), l = fxLocal(fxFrame(r), c), me = fxMe(); const it = { id: uid(), k: b.dataset.k, name: K.n, x: hsn(l.x), y: hsn(l.y), w: K.w, d: K.d, h: K.h, rot: 0, by: me.name, t: Date.now() }; if (!f.items) f.items = JSON.parse(JSON.stringify(fxDefaults(r))); f.items.push(it); fxSel = it.id; }
+  else if (a === "rot") { const it = fxItems(fxRoom).find(x => x.id === fxSel); if (it && fxCan(it)) { it.rot = ((it.rot + +b.dataset.d) % 360 + 360) % 360; it.t = Date.now(); } }
+  else if (a === "del") { const it = fxItems(fxRoom).find(x => x.id === fxSel); if (it && fxCan(it)) { it.del = true; it.t = Date.now(); fxSel = null; } }
+  else if (a === "walls") { fxRoom = null; fxSel = null; hFit(); renderBar(); renderPanel(); const st = document.querySelector('[data-hedit="start"]'); if (st) st.click(); renderHouse(); return; }
+  else if (a === "ask") fxAsk = true; else if (a === "askno") fxAsk = false;
+  else if (a === "sendreq") { const tx = fxAskText.trim(); if (!tx) return; f.reqs = (f.reqs || []).concat([{ id: uid(), by: fxMe().name, byId: fxMe().id, text: tx, at: Date.now(), done: false }]); fxAsk = false; fxAskText = ""; f.note = "Sending…"; renderPanel(); const ok = await fxSave(fxRoom); f.note = ok ? "Sent ✓ The admin will see it here." : "Couldn't send yet (" + f.state + ")."; }
+  else if (a === "reqdone") { const q = (f.reqs || []).find(x => x.id === b.dataset.id); if (q) { q.done = true; await fxSave(fxRoom); } }
+  renderBar(); renderPanel(); renderHouse();
+}
+$("#panel").addEventListener("click", e => { const b = e.target.closest("[data-fx]"); if (b && houseOn) fxAct(b); });
+$("#layoutbar").addEventListener("click", e => { const b = e.target.closest("[data-fx]"); if (b && houseOn) fxAct(b); });
+$("#panel").addEventListener("input", e => { const k = e.target.dataset && e.target.dataset.fxf; if (k && fxRoom && e.target.matches("input:not([type=checkbox]),textarea")) fxApply(k, e.target, false); });
+$("#panel").addEventListener("change", e => { const k = e.target.dataset && e.target.dataset.fxf; if (k && fxRoom) fxApply(k, e.target, true); });
+
 /* ---------- wiring: the House chip, the bar, and switching the stage between the room and the house ---------- */
 const renderBarRoom = renderBar; renderBar = function () {
+  if (houseOn && fxRoom && hRoom(fxRoom)) { $("#layoutbar").innerHTML = `<div class="lays"><button class="small" data-fx="leave">← Back to the house map</button><b style="margin-left:6px">🚪 ${esc(hName(hRoom(fxRoom)))}</b>${FX[fxRoom] && FX[fxRoom].editing ? `<span class="hint" style="margin:0 6px 0 10px">✏️ editing</span><button class="small primary" data-fx="save">Save…</button>` : ""}</div>`; return; }
   if (houseOn) { $("#layoutbar").innerHTML = `<div class="lays">${S.room ? `<button class="small" data-house="close">← Back to ${esc(S.room.name)}</button>` : ""}<b style="margin-left:6px">🏠 House map</b>${HH && S.house.edit && !hRO() ? `<span class="hint" style="margin:0 6px 0 10px">✏️ editing</span><button class="small primary" data-hedit="save">Save…</button>` : ""}</div>`; return; }
   if (!S.room && HH) { $("#layoutbar").innerHTML = `<div class="lays"><button class="small" data-house="open">🏠 House</button></div>`; return; }
   renderBarRoom(); const lays = $("#layoutbar").querySelector(".lays"); if (S.room && lays) lays.insertAdjacentHTML("beforeend", `<button class="small" data-house="open" title="See every room on one map">🏠 House</button>`);
@@ -1916,7 +2055,7 @@ const renderBarRoom = renderBar; renderBar = function () {
 const renderPanelRoom = renderPanel; renderPanel = function () { if (houseOn) $("#panel").innerHTML = housePanel() + footHTML(); else renderPanelRoom(); };
 const renderMapRoom = renderMap; renderMap = function () { if (houseOn) { renderHouse(); return; } renderMapRoom(); };
 const renderRoom = render; render = function () {
-  if (!S.room && !HH) houseOn = false; if (hsel && !hRoom(hsel)) hsel = null;
+  if (!S.room && !HH) houseOn = false; if (!houseOn) fxRoom = null; if (hsel && !hRoom(hsel)) hsel = null;
   $("#tabs").style.display = houseOn || !S.room ? "none" : ""; $("#stage").classList.toggle("hs", houseOn);
   if (houseOn) { renderBar(); renderPanel(); renderMenu(); renderHouse(); return; }
   renderRoom();
@@ -2129,7 +2268,7 @@ let hhUpdated = null, lastPub = null, pubTimer = 0;
 HH = lsGet(HHKEY, null); hhData = lsGet(HHDKEY, null); if (!auth) { HH = null; hhData = null; }
 const hhErr = r => (r.json && (r.json.message || r.json.hint)) || "HTTP " + r.status;
 function hPublic() {      // what the rest of the house is allowed to see: shapes and labels, never furniture
-  return S.house.rooms.map(r => { const G = hGeom(r); return { id: r.id, name: hName(r), kind: r.kind, privacy: r.privacy, owner: r.owner || "", measured: !!r.measured, ceiling: G.ceiling, pts: G.pts, openings: G.openings.map(o => ({ ...o })), link: null, lk: r.link ? { x: r.link.x, y: r.link.y, rot: r.link.rot || 0 } : null, syncedAt: r.syncedAt || null }; });
+  return S.house.rooms.map(r => { const G = hGeom(r); return { id: r.id, name: hName(r), kind: r.kind, privacy: r.privacy, owner: r.owner || "", measured: !!r.measured, ceiling: G.ceiling, pts: G.pts, openings: G.openings.map(o => ({ ...o })), link: null, lk: r.link ? { x: r.link.x, y: r.link.y, rot: r.link.rot || 0 } : null, anch: (r.anch || []).slice(), syncedAt: r.syncedAt || null }; });
 }
 function hhRepaint() {
   const a = document.activeElement; if (a && a.closest && a.closest("#panel") && a.matches("input,select")) return;
@@ -2155,7 +2294,7 @@ let hhConf = null, hhState = "", hhSaveErr = "";
 const hCmp = d => canon(((d && d.rooms) || []).map(r => r.lk ? { id: r.id, lk: r.lk, kind: r.kind, privacy: r.privacy, owner: r.owner } : r));   // your own room's walls live in your room, so they don't count as "the map changed"
 function hhAdopt(row) {          // make this device's map match the cloud map
   const had = S.house.rooms;
-  S.house.rooms = (row.data.rooms || []).map(r => ({ id: r.id, name: r.name, kind: r.kind, privacy: r.privacy, owner: r.owner || "", measured: !!r.measured, ceiling: r.ceiling, pts: r.pts, openings: r.openings || [], link: r.lk || ((had.find(x => x.id === r.id) || {}).link) || null, ...(r.syncedAt ? { syncedAt: r.syncedAt } : {}) }));
+  S.house.rooms = (row.data.rooms || []).map(r => ({ id: r.id, name: r.name, kind: r.kind, privacy: r.privacy, owner: r.owner || "", measured: !!r.measured, ceiling: r.ceiling, pts: r.pts, openings: r.openings || [], anch: r.anch || [], link: r.lk || ((had.find(x => x.id === r.id) || {}).link) || null, ...(r.syncedAt ? { syncedAt: r.syncedAt } : {}) }));
   if (hsel && !S.house.rooms.some(x => x.id === hsel)) hsel = null;
   S.house.base = hCmp(row.data); S.house.mAt = row.updated_at; lastPub = canon({ rooms: hPublic() }); hhConf = null; hhState = "saved"; save();
 }
