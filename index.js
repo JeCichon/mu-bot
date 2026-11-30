@@ -569,6 +569,20 @@ client.on('interactionCreate', async (interaction) => {
       if(error||!data||data.length===0){await interaction.editReply(`*The library is quiet.* ${type?`No ${type} entries yet.`:'Nothing recorded yet.'}`);return;}
       await interaction.editReply({embeds:[buildLibraryListEmbed(data,type)]});
     }
+    if(interaction.commandName==='reshuffle'){
+      if(!interaction.member.permissions.has('Administrator')){
+        await interaction.reply({content:'*Mu shakes his head.* Only administrators may reshuffle the library.',ephemeral:true});
+        return;
+      }
+      await interaction.deferReply();
+      const ok = await reshuffleQueue();
+      if(ok){
+        const { count } = await supabase.from('image_queue').select('*', { count: 'exact', head: true });
+        await interaction.editReply(`*Mu walks the shelves and returns with a new order.* The image queue has been reshuffled — ${count} images ready.`);
+      } else {
+        await interaction.editReply('*Mu searches but finds nothing.* The posts folder appears to be empty.');
+      }
+    }
   } catch(err){console.error('Interaction error:',err.message);}
 });
 
