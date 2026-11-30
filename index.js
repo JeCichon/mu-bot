@@ -403,11 +403,12 @@ client.once('clientReady', async () => {
     new SlashCommandBuilder().setName('library').setDescription('Browse recent entries in the Great Library.')
       .addStringOption(opt=>opt.setName('type').setDescription('Filter by type (optional)').setRequired(false)
         .addChoices({name:'Item',value:'item'},{name:'Character',value:'character'},{name:'Session',value:'session'},{name:'Concept',value:'concept'},{name:'Place',value:'place'})).toJSON(),
+    new SlashCommandBuilder().setName('reshuffle').setDescription('Reshuffle the image queue from the current library of posts.').toJSON(),
   ];
 
   try {
     await rest.put(Routes.applicationGuildCommands(process.env.CLIENT_ID,process.env.GUILD_ID),{body:commands});
-    console.log('✓ Commands registered: /draw, /draw3, /card, /askmu, /fun, /remember, /recall, /library');
+    console.log('✓ Commands registered: /draw, /draw3, /card, /askmu, /fun, /remember, /recall, /library, /reshuffle');
   } catch(err) { console.error('Command registration error:',err); }
 
   // Daily fortune — 8am UTC
@@ -428,6 +429,15 @@ client.once('clientReady', async () => {
 
       await channel.send({content:`<@${member.id}>`,embeds:[buildFortuneEmbed(cards,member,fortuneText,savedToBackpack)]});
       console.log(`✓ Daily fortune sent to ${member.displayName}${savedToBackpack?' (saved to backpack)':lodgeUserId?' (backpack write failed)':' (no linked Lodge account)'}`);
+      // Silently check if new images have been added to the library since last reshuffle
+      try {
+        const githubImages = await fetchGithubImages();
+        const { count } = await supabase.from('image_queue').select('*', { count: 'exact', head: true });
+        if (githubImages.length > (count || 0)) {
+          console.log(`✓ New images found (${githubImages.length} in library vs ${count} in queue) — reshuffling`);
+          await reshuffleQueue();
+        }
+      } catch(err){ console.log('Image check non-fatal:', err.message); }
     } catch(err){console.error('Daily fortune error:',err);}
   });
 

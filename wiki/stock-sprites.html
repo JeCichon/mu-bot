@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stock Sprites · Shadow Map</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600&family=EB+Garamond:ital,wght@0,400;0,500;1,400&display=swap">
+<style>
+/* VOICE  quiet instrument from the Trickno lab: few words, exact numbers, status tags
+   IDEA   the R–B floor of the colour cube seen from above, like an observatory star chart
+   PICTURE the shadow map: card islands as fixed stars, stock sprites drifting month by month
+   COLOUR and TYPE  the lab's own night ground, gold rule, Cinzel labels over EB Garamond text
+   LAYOUT map first and large, transport under it, sprite readouts beside, the key below */
+:root{color-scheme:light dark;--bg:light-dark(#f3efe4,#06040e);--ink:light-dark(#1d1a14,#ddd8c4);--dim:light-dark(#6b6150,#8a7f68);--gold:light-dark(#8a6a2c,#c9a96e);--line:light-dark(rgba(110,85,40,.25),rgba(201,169,110,.2));--panel:light-dark(rgba(255,255,255,.6),rgba(0,0,0,.35))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 'EB Garamond',Georgia,serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,44px) max(4vw,14px);max-width:1240px;margin:0 auto}
+h1{font:600 clamp(24px,4vw,38px)/1.05 Cinzel,serif;color:var(--gold);margin:0 0 6px;text-wrap:balance}
+h2{font:600 19px/1.2 Cinzel,serif;color:var(--gold);margin:0 0 10px}
+.sub{color:var(--dim);font-style:italic;margin:0;max-width:62ch}
+.main{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:22px;align-items:start;margin-top:18px}
+@media(max-width:820px){.main{grid-template-columns:minmax(0,1fr)}}
+.mapwrap{background:#06040e;border:1px solid var(--line);border-radius:8px;padding:10px}
+.fig{position:relative;aspect-ratio:1/1;width:100%}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.tip{position:absolute;pointer-events:none;background:rgba(8,6,18,.94);border:1px solid rgba(201,169,110,.45);border-radius:6px;padding:8px 10px;font-size:14px;color:#ddd8c4;max-width:240px;display:none;z-index:3}
+.tip b{font-family:Cinzel,serif;font-weight:500;color:#c9a96e;font-size:13px}
+.transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+button,select{font:500 14px Cinzel,serif;letter-spacing:.04em;min-height:44px;padding:0 14px;border-radius:4px;border:1px solid rgba(201,169,110,.4);background:rgba(201,169,110,.08);color:#c9a96e;cursor:pointer}
+button:hover{background:rgba(201,169,110,.18)}button.on{background:rgba(201,169,110,.25);border-color:#c9a96e}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #c9a96e;outline-offset:2px}
+.date{font:600 22px Cinzel,serif;color:#c9a96e;min-width:6.5em;text-align:center;white-space:nowrap}
+input[type=range]{flex:1 1 100%;accent-color:#c9a96e;height:44px}
+.toggles{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin-bottom:14px}
+.card h3{display:flex;align-items:center;gap:10px;margin:0 0 8px;font:600 18px Cinzel,serif}
+.orb{width:22px;height:22px;border-radius:50%;flex:none;box-shadow:0 0 12px currentColor;border:1px solid rgba(201,169,110,.7)}
+.row{display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px solid var(--line);font-size:15px}
+.row span:last-child{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.k{color:var(--dim)}
+.say{font-style:italic;margin:8px 0 6px;font-size:16px}
+.nb{font-size:15px;margin-top:6px}.nb div{display:flex;gap:8px;align-items:center;padding:2px 0}
+.dot{width:10px;height:10px;border-radius:50%;flex:none;border:1px solid rgba(128,128,128,.7)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:500 12px Cinzel,serif;color:var(--dim);letter-spacing:.05em}
+.tag{font:500 11px Cinzel,serif;padding:2px 7px;border-radius:9px;border:1px solid var(--line);white-space:nowrap}
+.t-built{color:#6fbf86;border-color:rgba(111,191,134,.5)}.t-wedged{color:#d9a44a;border-color:rgba(217,164,74,.5)}.t-open{color:#9aa3c9;border-color:rgba(154,163,201,.5)}.t-read{color:#c9a96e}
+.note{color:var(--dim);font-size:15px;max-width:75ch}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--dim)}}
+@media(prefers-reduced-motion:reduce){.orb{box-shadow:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="band">
+  <h1>Stock Sprites · the Shadow Map</h1>
+  <p class="sub">The R–B floor of the colour cube, seen from above. Apple and NVIDIA drift across it month by month, 2019–2023, from their real prices and real earnings. The 78 cards sit where their colours fall, as fixed islands.</p>
+
+  <div class="main">
+    <div>
+      <div class="mapwrap">
+        <div class="fig" id="fig"><canvas id="cv"></canvas><div class="tip" id="tip"></div></div>
+        <div class="transport">
+          <button id="back" aria-label="Play backwards">◀◀</button>
+          <button id="stepB" aria-label="Previous month">◀</button>
+          <button id="play" aria-label="Play">▶ Play</button>
+          <button id="stepF" aria-label="Next month">▶</button>
+          <div class="date" id="date">—</div>
+          <select id="speed" aria-label="Speed">
+            <option value="1">1 month / sec</option><option value="3" selected>3 months / sec</option>
+            <option value="6">6 months / sec</option><option value="12">1 year / sec</option>
+          </select>
+          <input type="range" id="slider" min="0" max="59" step="1" value="0" aria-label="Month">
+        </div>
+        <div class="toggles">
+          <button id="tTrail" class="on">Trails</button>
+          <button id="tNames">Card names</button>
+          <button id="tA" class="on">Apple</button>
+          <button id="tN" class="on">NVIDIA</button>
+          <button id="gGrowth" class="on">Body · Growth</button>
+          <button id="gMargin">Body · Margin</button>
+        </div>
+      </div>
+    </div>
+    <div id="readouts"></div>
+  </div>
+</div>
+
+<div class="band">
+  <h2>How a stock becomes a colour</h2>
+  <table class="stack">
+    <thead><tr><th>Channel</th><th>Reads</th><th>From</th><th>Status</th></tr></thead>
+    <tbody>
+      <tr><td><b>R · Will</b></td><td>How hard the price pushed over the last 6 months. Middle of the map (R 128) is standing still; right is rising, left is falling.</td><td>Monthly closing prices, dividends included</td><td><span class="tag t-built">BUILT</span> data · <span class="tag t-wedged">WEDGED</span> scale</td></tr>
+      <tr><td><b>B · Belief</b></td><td>Price ÷ last year's profit (P/E): how many dollars buyers pay for each $1 the company earned. High on the map is big belief.</td><td>SEC quarterly net income and share counts</td><td><span class="tag t-built">BUILT</span> data · <span class="tag t-wedged">WEDGED</span> scale</td></tr>
+      <tr><td><b>G · Body · Growth</b></td><td>Last year's profit compared with the year before. Middle (G 128) is no change; full green is growing fast, near zero is shrinking. Shown as the green arc around each sprite.</td><td>SEC quarterly net income</td><td><span class="tag t-built">BUILT</span> data · <span class="tag t-wedged">WEDGED</span> scale</td></tr>
+      <tr><td><b>G · Body · Margin</b></td><td>How many cents of each $1 of sales the company keeps as profit. No profit sits at G 0; 50¢ or more fills it.</td><td>SEC quarterly net income and revenue</td><td><span class="tag t-built">BUILT</span> data · <span class="tag t-wedged">WEDGED</span> scale</td></tr>
+      <tr><td><b>Jitter</b></td><td>How much the sprite shakes is how jumpy the last 6 months of prices were (volatility). It stays out of the colour.</td><td>Same monthly prices</td><td><span class="tag t-read">READING</span></td></tr>
+    </tbody>
+  </table>
+  <p class="note"><b>Scales.</b> R = 128 + 127·tanh(ln(price now ÷ price 6 months ago) ÷ 0.35). B = 255 · ln(P/E ÷ 5) ÷ ln(60), clamped, so P/E 5 sits on the floor and P/E 300 at the top. G growth = 128 + 127·tanh(ln(profit this year ÷ profit last year) ÷ 0.5). G margin = 255 · margin ÷ 0.5, clamped. All four scales are hand-picked shortcuts, so they are tagged WEDGED. The map's background is still the floor of the cube (G = 0); the sprites now carry their own G in their colour and in the green arc.</p>
+  <p class="note"><b>No peeking.</b> A sprite only learns a quarter's profit 35 days after the quarter ends, roughly when the company files it. In each month it knows only what a real investor could have known then.</p>
+  <p class="note"><b>Stacked islands.</b> From above, cards that share R and B but differ in G sit on top of each other, like the floors of a tower. They are drawn as rings, one ring per floor. Tap an island to read its floors.</p>
+  <p class="note">Prices: Yahoo Finance monthly closes, split-adjusted. Earnings and shares: SEC EDGAR filings. This is a learning instrument, not advice.</p>
+</div>
+
+<script>
+{
+const DATA={"sprites": [{"name": "Apple", "ticker": "AAPL", "months": [{"ym": "2019-01", "close": 41.61, "mom": -0.1268, "pe": 13.98, "ttm": 59.53, "eq": "2018-09-29", "margin": 0.2241, "growth": 0.208, "rev": 265.6, "mcap": 832.2, "vol": 0.465}, {"ym": "2019-02", "close": 43.29, "mom": -0.2658, "pe": 13.91, "ttm": 59.43, "eq": "2018-12-29", "margin": 0.2272, "growth": 0.1623, "rev": 261.6, "mcap": 826.5, "vol": 0.344}, {"ym": "2019-03", "close": 47.49, "mom": -0.1649, "pe": 15.26, "ttm": 59.43, "eq": "2018-12-29", "margin": 0.2272, "growth": 0.1623, "rev": 261.6, "mcap": 906.7, "vol": 0.395}, {"ym": "2019-04", "close": 50.17, "mom": -0.0789, "pe": 16.12, "ttm": 59.43, "eq": "2018-12-29", "margin": 0.2272, "growth": 0.1623, "rev": 261.6, "mcap": 957.9, "vol": 0.412}, {"ym": "2019-05", "close": 43.77, "mom": -0.0117, "pe": 14.4, "ttm": 57.17, "eq": "2019-03-30", "margin": 0.2212, "growth": 0.0698, "rev": 258.5, "mcap": 823.0, "vol": 0.344}, {"ym": "2019-06", "close": 49.48, "mom": 0.235, "pe": 16.27, "ttm": 57.17, "eq": "2019-03-30", "margin": 0.2212, "growth": 0.0698, "rev": 258.5, "mcap": 930.4, "vol": 0.309}, {"ym": "2019-07", "close": 53.26, "mom": 0.2549, "pe": 17.52, "ttm": 57.17, "eq": "2019-03-30", "margin": 0.2212, "growth": 0.0698, "rev": 258.5, "mcap": 1001.4, "vol": 0.313}, {"ym": "2019-08", "close": 52.19, "mom": 0.1946, "pe": 17.25, "ttm": 55.7, "eq": "2019-06-29", "margin": 0.215, "growth": -0.0076, "rev": 259.0, "mcap": 960.6, "vol": 0.324}, {"ym": "2019-09", "close": 55.99, "mom": 0.1724, "pe": 18.5, "ttm": 55.7, "eq": "2019-06-29", "margin": 0.215, "growth": -0.0076, "rev": 259.0, "mcap": 1030.5, "vol": 0.315}, {"ym": "2019-10", "close": 62.19, "mom": 0.2224, "pe": 20.55, "ttm": 55.7, "eq": "2019-06-29", "margin": 0.215, "growth": -0.0076, "rev": 259.0, "mcap": 1144.6, "vol": 0.333}, {"ym": "2019-11", "close": 66.81, "mom": 0.4298, "pe": 22.48, "ttm": 55.26, "eq": "2019-09-28", "margin": 0.2124, "growth": -0.0745, "rev": 260.2, "mcap": 1242.4, "vol": 0.166}, {"ym": "2019-12", "close": 73.41, "mom": 0.4013, "pe": 24.71, "ttm": 55.26, "eq": "2019-09-28", "margin": 0.2124, "growth": -0.0745, "rev": 260.2, "mcap": 1365.1, "vol": 0.149}, {"ym": "2020-01", "close": 77.38, "mom": 0.3803, "pe": 26.04, "ttm": 55.26, "eq": "2019-09-28", "margin": 0.2124, "growth": -0.0745, "rev": 260.2, "mcap": 1438.9, "vol": 0.15}, {"ym": "2020-02", "close": 68.34, "mom": 0.275, "pe": 21.17, "ttm": 57.53, "eq": "2019-12-28", "margin": 0.2149, "growth": -0.0326, "rev": 267.7, "mcap": 1217.7, "vol": 0.292}, {"ym": "2020-03", "close": 63.57, "mom": 0.1324, "pe": 19.69, "ttm": 57.53, "eq": "2019-12-28", "margin": 0.2149, "growth": -0.0326, "rev": 267.7, "mcap": 1132.7, "vol": 0.33}, {"ym": "2020-04", "close": 73.45, "mom": 0.1718, "pe": 22.75, "ttm": 57.53, "eq": "2019-12-28", "margin": 0.2149, "growth": -0.0326, "rev": 267.7, "mcap": 1308.8, "vol": 0.357}, {"ym": "2020-05", "close": 79.49, "mom": 0.1787, "pe": 24.48, "ttm": 57.22, "eq": "2020-03-28", "margin": 0.2135, "growth": 0.0008, "rev": 268.0, "mcap": 1400.5, "vol": 0.36}, {"ym": "2020-06", "close": 91.2, "mom": 0.222, "pe": 28.08, "ttm": 57.22, "eq": "2020-03-28", "margin": 0.2135, "growth": 0.0008, "rev": 268.0, "mcap": 1606.8, "vol": 0.383}, {"ym": "2020-07", "close": 106.26, "mom": 0.3223, "pe": 32.72, "ttm": 57.22, "eq": "2020-03-28", "margin": 0.2135, "growth": 0.0008, "rev": 268.0, "mcap": 1872.2, "vol": 0.417}, {"ym": "2020-08", "close": 129.04, "mom": 0.6402, "pe": 38.47, "ttm": 58.42, "eq": "2020-06-27", "margin": 0.2133, "growth": 0.0478, "rev": 273.9, "mcap": 2247.8, "vol": 0.329}, {"ym": "2020-09", "close": 115.81, "mom": 0.6042, "pe": 34.53, "ttm": 58.42, "eq": "2020-06-27", "margin": 0.2133, "growth": 0.0478, "rev": 273.9, "mcap": 2017.3, "vol": 0.376}, {"ym": "2020-10", "close": 108.86, "mom": 0.398, "pe": 33.24, "ttm": 57.41, "eq": "2020-09-26", "margin": 0.2091, "growth": 0.0383, "rev": 274.5, "mcap": 1908.1, "vol": 0.428}, {"ym": "2020-11", "close": 119.05, "mom": 0.4076, "pe": 36.35, "ttm": 57.41, "eq": "2020-09-26", "margin": 0.2091, "growth": 0.0383, "rev": 274.5, "mcap": 2086.7, "vol": 0.429}, {"ym": "2020-12", "close": 132.69, "mom": 0.3785, "pe": 40.51, "ttm": 57.41, "eq": "2020-09-26", "margin": 0.2091, "growth": 0.0383, "rev": 274.5, "mcap": 2325.8, "vol": 0.42}, {"ym": "2021-01", "close": 131.96, "mom": 0.2201, "pe": 35.32, "ttm": 63.93, "eq": "2020-12-26", "margin": 0.2173, "growth": 0.1055, "rev": 294.1, "mcap": 2258.3, "vol": 0.398}, {"ym": "2021-02", "close": 121.26, "mom": -0.0589, "pe": 32.46, "ttm": 63.93, "eq": "2020-12-26", "margin": 0.2173, "growth": 0.1055, "rev": 294.1, "mcap": 2075.2, "vol": 0.317}, {"ym": "2021-03", "close": 122.15, "mom": 0.0565, "pe": 32.7, "ttm": 63.93, "eq": "2020-12-26", "margin": 0.2173, "growth": 0.1055, "rev": 294.1, "mcap": 2090.4, "vol": 0.27}, {"ym": "2021-04", "close": 131.46, "mom": 0.1919, "pe": 35.19, "ttm": 63.93, "eq": "2020-12-26", "margin": 0.2173, "growth": 0.1055, "rev": 294.1, "mcap": 2249.8, "vol": 0.251}, {"ym": "2021-05", "close": 124.61, "mom": 0.0488, "pe": 27.64, "ttm": 76.31, "eq": "2021-03-27", "margin": 0.2345, "growth": 0.288, "rev": 325.4, "mcap": 2109.5, "vol": 0.252}, {"ym": "2021-06", "close": 136.96, "mom": 0.0349, "pe": 30.38, "ttm": 76.31, "eq": "2021-03-27", "margin": 0.2345, "growth": 0.288, "rev": 325.4, "mcap": 2318.6, "vol": 0.239}, {"ym": "2021-07", "close": 145.86, "mom": 0.1034, "pe": 28.2, "ttm": 86.8, "eq": "2021-06-26", "margin": 0.25, "growth": 0.3959, "rev": 347.2, "mcap": 2447.8, "vol": 0.251}, {"ym": "2021-08", "close": 151.83, "mom": 0.228, "pe": 29.35, "ttm": 86.8, "eq": "2021-06-26", "margin": 0.25, "growth": 0.3959, "rev": 347.2, "mcap": 2548.0, "vol": 0.184}, {"ym": "2021-09", "close": 141.5, "mom": 0.1503, "pe": 27.36, "ttm": 86.8, "eq": "2021-06-26", "margin": 0.25, "growth": 0.3959, "rev": 347.2, "mcap": 2374.6, "vol": 0.24}, {"ym": "2021-10", "close": 149.8, "mom": 0.1338, "pe": 26.68, "ttm": 94.68, "eq": "2021-09-25", "margin": 0.2588, "growth": 0.5003, "rev": 365.8, "mcap": 2526.4, "vol": 0.233}, {"ym": "2021-11", "close": 165.3, "mom": 0.2855, "pe": 29.44, "ttm": 94.68, "eq": "2021-09-25", "margin": 0.2588, "growth": 0.5003, "rev": 365.8, "mcap": 2787.8, "vol": 0.215}, {"ym": "2021-12", "close": 177.57, "mom": 0.2626, "pe": 31.63, "ttm": 94.68, "eq": "2021-09-25", "margin": 0.2588, "growth": 0.5003, "rev": 365.8, "mcap": 2994.7, "vol": 0.205}, {"ym": "2022-01", "close": 174.78, "mom": 0.1838, "pe": 28.71, "ttm": 100.56, "eq": "2021-12-25", "margin": 0.2658, "growth": 0.4529, "rev": 378.3, "mcap": 2887.2, "vol": 0.217}, {"ym": "2022-02", "close": 165.12, "mom": 0.0866, "pe": 27.13, "ttm": 100.56, "eq": "2021-12-25", "margin": 0.2658, "growth": 0.4529, "rev": 378.3, "mcap": 2727.7, "vol": 0.247}, {"ym": "2022-03", "close": 174.61, "mom": 0.213, "pe": 28.69, "ttm": 100.56, "eq": "2021-12-25", "margin": 0.2658, "growth": 0.4529, "rev": 378.3, "mcap": 2884.4, "vol": 0.204}, {"ym": "2022-04", "close": 157.65, "mom": 0.0538, "pe": 25.37, "ttm": 101.94, "eq": "2022-03-26", "margin": 0.2641, "growth": 0.2895, "rev": 386.0, "mcap": 2586.0, "vol": 0.275}, {"ym": "2022-05", "close": 148.84, "mom": -0.1022, "pe": 23.95, "ttm": 101.94, "eq": "2022-03-26", "margin": 0.2641, "growth": 0.2895, "rev": 386.0, "mcap": 2441.5, "vol": 0.237}, {"ym": "2022-06", "close": 136.72, "mom": -0.2587, "pe": 22.0, "ttm": 101.94, "eq": "2022-03-26", "margin": 0.2641, "growth": 0.2895, "rev": 386.0, "mcap": 2242.7, "vol": 0.197}, {"ym": "2022-07", "close": 162.51, "mom": -0.07, "pe": 26.53, "ttm": 99.63, "eq": "2022-06-25", "margin": 0.2571, "growth": 0.1379, "rev": 387.5, "mcap": 2642.8, "vol": 0.367}, {"ym": "2022-08", "close": 157.22, "mom": -0.0462, "pe": 25.66, "ttm": 99.63, "eq": "2022-06-25", "margin": 0.2571, "growth": 0.1379, "rev": 387.5, "mcap": 2556.7, "vol": 0.361}, {"ym": "2022-09", "close": 138.2, "mom": -0.231, "pe": 22.56, "ttm": 99.63, "eq": "2022-06-25", "margin": 0.2571, "growth": 0.1379, "rev": 387.5, "mcap": 2247.4, "vol": 0.378}, {"ym": "2022-10", "close": 153.34, "mom": -0.0248, "pe": 25.08, "ttm": 99.8, "eq": "2022-09-24", "margin": 0.2531, "growth": 0.0527, "rev": 394.3, "mcap": 2503.4, "vol": 0.406}, {"ym": "2022-11", "close": 148.03, "mom": -0.0024, "pe": 24.21, "ttm": 99.8, "eq": "2022-09-24", "margin": 0.2531, "growth": 0.0527, "rev": 394.3, "mcap": 2416.7, "vol": 0.4}, {"ym": "2022-12", "close": 129.93, "mom": -0.0479, "pe": 21.25, "ttm": 99.8, "eq": "2022-09-24", "margin": 0.2531, "growth": 0.0527, "rev": 394.3, "mcap": 2121.2, "vol": 0.427}, {"ym": "2023-01", "close": 144.29, "mom": -0.1159, "pe": 23.6, "ttm": 99.8, "eq": "2022-09-24", "margin": 0.2531, "growth": 0.0527, "rev": 394.3, "mcap": 2355.7, "vol": 0.364}, {"ym": "2023-02", "close": 147.41, "mom": -0.0612, "pe": 24.71, "ttm": 95.17, "eq": "2022-12-31", "margin": 0.2456, "growth": -0.055, "rev": 387.5, "mcap": 2352.0, "vol": 0.368}, {"ym": "2023-03", "close": 164.9, "mom": 0.1798, "pe": 27.65, "ttm": 95.17, "eq": "2022-12-31", "margin": 0.2456, "growth": -0.055, "rev": 387.5, "mcap": 2631.1, "vol": 0.338}, {"ym": "2023-04", "close": 169.68, "mom": 0.1044, "pe": 28.45, "ttm": 95.17, "eq": "2022-12-31", "margin": 0.2456, "growth": -0.055, "rev": 387.5, "mcap": 2707.4, "vol": 0.315}, {"ym": "2023-05", "close": 177.25, "mom": 0.1831, "pe": 29.78, "ttm": 94.32, "eq": "2023-04-01", "margin": 0.2449, "growth": -0.0776, "rev": 385.1, "mcap": 2808.9, "vol": 0.303}, {"ym": "2023-06", "close": 193.97, "mom": 0.4037, "pe": 32.59, "ttm": 94.32, "eq": "2023-04-01", "margin": 0.2449, "growth": -0.0776, "rev": 385.1, "mcap": 3073.9, "vol": 0.138}, {"ym": "2023-07", "close": 196.45, "mom": 0.3115, "pe": 33.01, "ttm": 94.32, "eq": "2023-04-01", "margin": 0.2449, "growth": -0.0776, "rev": 385.1, "mcap": 3113.2, "vol": 0.139}, {"ym": "2023-08", "close": 187.87, "mom": 0.2452, "pe": 31.28, "ttm": 94.76, "eq": "2023-07-01", "margin": 0.2468, "growth": -0.0501, "rev": 383.9, "mcap": 2963.7, "vol": 0.193}, {"ym": "2023-09", "close": 171.21, "mom": 0.0403, "pe": 28.5, "ttm": 94.76, "eq": "2023-07-01", "margin": 0.2468, "growth": -0.0501, "rev": 383.9, "mcap": 2700.8, "vol": 0.226}, {"ym": "2023-10", "close": 170.77, "mom": 0.0091, "pe": 28.43, "ttm": 94.76, "eq": "2023-07-01", "margin": 0.2468, "growth": -0.0501, "rev": 383.9, "mcap": 2693.9, "vol": 0.223}, {"ym": "2023-11", "close": 189.95, "mom": 0.0718, "pe": 30.97, "ttm": 97.0, "eq": "2023-09-30", "margin": 0.2531, "growth": -0.0285, "rev": 383.3, "mcap": 3003.6, "vol": 0.266}, {"ym": "2023-12", "close": 192.53, "mom": -0.0048, "pe": 31.39, "ttm": 97.0, "eq": "2023-09-30", "margin": 0.2531, "growth": -0.0285, "rev": 383.3, "mcap": 3044.4, "vol": 0.232}]}, {"name": "NVIDIA", "ticker": "NVDA", "months": [{"ym": "2019-01", "close": 3.59, "mom": -0.5303, "pe": 19.12, "ttm": 4.69, "eq": "2018-10-28", "margin": 0.3778, "growth": 0.5971, "rev": 12.4, "mcap": 89.8, "vol": 0.63}, {"ym": "2019-02", "close": 3.86, "mom": -0.5971, "pe": 20.56, "ttm": 4.69, "eq": "2018-10-28", "margin": 0.3778, "growth": 0.5971, "rev": 12.4, "mcap": 96.5, "vol": 0.578}, {"ym": "2019-03", "close": 4.49, "mom": -0.4444, "pe": 27.1, "ttm": 4.14, "eq": "2019-01-27", "margin": 0.3535, "growth": 0.3073, "rev": 11.7, "mcap": 112.2, "vol": 0.673}, {"ym": "2019-04", "close": 4.53, "mom": -0.151, "pe": 27.34, "ttm": 4.14, "eq": "2019-01-27", "margin": 0.3535, "growth": 0.3073, "rev": 11.7, "mcap": 113.2, "vol": 0.571}, {"ym": "2019-05", "close": 3.39, "mom": -0.1843, "pe": 20.46, "ttm": 4.14, "eq": "2019-01-27", "margin": 0.3535, "growth": 0.3073, "rev": 11.7, "mcap": 84.8, "vol": 0.604}, {"ym": "2019-06", "close": 4.11, "mom": 0.2097, "pe": 30.76, "ttm": 3.29, "eq": "2019-04-28", "margin": 0.3068, "growth": -0.139, "rev": 10.7, "mcap": 101.3, "vol": 0.592}, {"ym": "2019-07", "close": 4.22, "mom": 0.1606, "pe": 31.59, "ttm": 3.29, "eq": "2019-04-28", "margin": 0.3068, "growth": -0.139, "rev": 10.7, "mcap": 104.0, "vol": 0.588}, {"ym": "2019-08", "close": 4.19, "mom": 0.0853, "pe": 31.36, "ttm": 3.29, "eq": "2019-04-28", "margin": 0.3068, "growth": -0.139, "rev": 10.7, "mcap": 103.2, "vol": 0.585}, {"ym": "2019-09", "close": 4.35, "mom": -0.0296, "pe": 39.08, "ttm": 2.74, "eq": "2019-07-28", "margin": 0.2693, "growth": -0.4498, "rev": 10.2, "mcap": 107.2, "vol": 0.54}, {"ym": "2019-10", "close": 5.03, "mom": 0.1078, "pe": 45.18, "ttm": 2.74, "eq": "2019-07-28", "margin": 0.2693, "growth": -0.4498, "rev": 10.2, "mcap": 123.9, "vol": 0.581}, {"ym": "2019-11", "close": 5.42, "mom": 0.4707, "pe": 48.69, "ttm": 2.74, "eq": "2019-07-28", "margin": 0.2693, "growth": -0.4498, "rev": 10.2, "mcap": 133.5, "vol": 0.261}, {"ym": "2019-12", "close": 5.88, "mom": 0.3611, "pe": 60.26, "ttm": 2.41, "eq": "2019-10-27", "margin": 0.2408, "growth": -0.6656, "rev": 10.0, "mcap": 145.4, "vol": 0.181}, {"ym": "2020-01", "close": 5.91, "mom": 0.3395, "pe": 60.57, "ttm": 2.41, "eq": "2019-10-27", "margin": 0.2408, "growth": -0.6656, "rev": 10.0, "mcap": 146.1, "vol": 0.193}, {"ym": "2020-02", "close": 6.75, "mom": 0.4781, "pe": 69.18, "ttm": 2.41, "eq": "2019-10-27", "margin": 0.2408, "growth": -0.6656, "rev": 10.0, "mcap": 166.9, "vol": 0.186}, {"ym": "2020-03", "close": 6.59, "mom": 0.4162, "pe": 58.28, "ttm": 2.79, "eq": "2020-01-26", "margin": 0.256, "growth": -0.3933, "rev": 10.9, "mcap": 162.9, "vol": 0.234}, {"ym": "2020-04", "close": 7.31, "mom": 0.3749, "pe": 64.65, "ttm": 2.79, "eq": "2020-01-26", "margin": 0.256, "growth": -0.3933, "rev": 10.9, "mcap": 180.7, "vol": 0.208}, {"ym": "2020-05", "close": 8.88, "mom": 0.4943, "pe": 66.59, "ttm": 3.32, "eq": "2020-04-26", "margin": 0.2817, "growth": 0.0079, "rev": 11.8, "mcap": 220.9, "vol": 0.281}, {"ym": "2020-06", "close": 9.5, "mom": 0.4802, "pe": 71.24, "ttm": 3.32, "eq": "2020-04-26", "margin": 0.2817, "growth": 0.0079, "rev": 11.8, "mcap": 236.4, "vol": 0.282}, {"ym": "2020-07", "close": 10.61, "mom": 0.5863, "pe": 79.56, "ttm": 3.32, "eq": "2020-04-26", "margin": 0.2817, "growth": 0.0079, "rev": 11.8, "mcap": 264.0, "vol": 0.253}, {"ym": "2020-08", "close": 13.37, "mom": 0.6842, "pe": 98.81, "ttm": 3.39, "eq": "2020-07-26", "margin": 0.2593, "growth": 0.2112, "rev": 13.1, "mcap": 334.8, "vol": 0.316}, {"ym": "2020-09", "close": 13.53, "mom": 0.7203, "pe": 100.0, "ttm": 3.39, "eq": "2020-07-26", "margin": 0.2593, "growth": 0.2112, "rev": 13.1, "mcap": 338.8, "vol": 0.281}, {"ym": "2020-10", "close": 12.53, "mom": 0.5409, "pe": 92.61, "ttm": 3.39, "eq": "2020-07-26", "margin": 0.2593, "growth": 0.2112, "rev": 13.1, "mcap": 313.8, "vol": 0.397}, {"ym": "2020-11", "close": 13.4, "mom": 0.413, "pe": 88.28, "ttm": 3.83, "eq": "2020-10-25", "margin": 0.2588, "growth": 0.4611, "rev": 14.8, "mcap": 337.7, "vol": 0.355}, {"ym": "2020-12", "close": 13.06, "mom": 0.3192, "pe": 86.04, "ttm": 3.83, "eq": "2020-10-25", "margin": 0.2588, "growth": 0.4611, "rev": 14.8, "mcap": 329.1, "vol": 0.38}, {"ym": "2021-01", "close": 12.99, "mom": 0.2027, "pe": 85.58, "ttm": 3.83, "eq": "2020-10-25", "margin": 0.2588, "growth": 0.4611, "rev": 14.8, "mcap": 327.3, "vol": 0.373}, {"ym": "2021-02", "close": 13.71, "mom": 0.0252, "pe": 90.32, "ttm": 3.83, "eq": "2020-10-25", "margin": 0.2588, "growth": 0.4611, "rev": 14.8, "mcap": 345.5, "vol": 0.183}, {"ym": "2021-03", "close": 13.35, "mom": -0.0135, "pe": 77.41, "ttm": 4.33, "eq": "2021-01-31", "margin": 0.2598, "growth": 0.4382, "rev": 16.7, "mcap": 335.4, "vol": 0.187}, {"ym": "2021-04", "close": 15.01, "mom": 0.1807, "pe": 87.04, "ttm": 4.33, "eq": "2021-01-31", "margin": 0.2598, "growth": 0.4382, "rev": 16.7, "mcap": 377.1, "vol": 0.203}, {"ym": "2021-05", "close": 16.24, "mom": 0.1931, "pe": 94.17, "ttm": 4.33, "eq": "2021-01-31", "margin": 0.2598, "growth": 0.4382, "rev": 16.7, "mcap": 407.9, "vol": 0.209}, {"ym": "2021-06", "close": 20.0, "mom": 0.427, "pe": 94.91, "ttm": 5.33, "eq": "2021-05-02", "margin": 0.2766, "growth": 0.4734, "rev": 19.3, "mcap": 505.6, "vol": 0.297}, {"ym": "2021-07", "close": 19.5, "mom": 0.407, "pe": 92.54, "ttm": 5.33, "eq": "2021-05-02", "margin": 0.2766, "growth": 0.4734, "rev": 19.3, "mcap": 493.0, "vol": 0.31}, {"ym": "2021-08", "close": 22.39, "mom": 0.4911, "pe": 106.25, "ttm": 5.33, "eq": "2021-05-02", "margin": 0.2766, "growth": 0.4734, "rev": 19.3, "mcap": 566.0, "vol": 0.324}, {"ym": "2021-09", "close": 20.72, "mom": 0.4405, "pe": 74.11, "ttm": 7.08, "eq": "2021-08-01", "margin": 0.3233, "growth": 0.7369, "rev": 21.9, "mcap": 524.6, "vol": 0.369}, {"ym": "2021-10", "close": 25.57, "mom": 0.5327, "pe": 91.46, "ttm": 7.08, "eq": "2021-08-01", "margin": 0.3233, "growth": 0.7369, "rev": 21.9, "mcap": 647.4, "vol": 0.416}, {"ym": "2021-11", "close": 32.68, "mom": 0.699, "pe": 116.89, "ttm": 7.08, "eq": "2021-08-01", "margin": 0.3233, "growth": 0.7369, "rev": 21.9, "mcap": 827.5, "vol": 0.47}, {"ym": "2021-12", "close": 29.41, "mom": 0.386, "pe": 90.95, "ttm": 8.21, "eq": "2021-10-31", "margin": 0.3381, "growth": 0.7634, "rev": 24.3, "mcap": 746.4, "vol": 0.528}, {"ym": "2022-01", "close": 24.49, "mom": 0.228, "pe": 75.73, "ttm": 8.21, "eq": "2021-10-31", "margin": 0.3381, "growth": 0.7634, "rev": 24.3, "mcap": 621.6, "vol": 0.63}, {"ym": "2022-02", "close": 24.39, "mom": 0.0855, "pe": 75.43, "ttm": 8.21, "eq": "2021-10-31", "margin": 0.3381, "growth": 0.7634, "rev": 24.3, "mcap": 619.0, "vol": 0.608}, {"ym": "2022-03", "close": 27.29, "mom": 0.2754, "pe": 70.94, "ttm": 9.75, "eq": "2022-01-30", "margin": 0.3623, "growth": 0.8114, "rev": 26.9, "mcap": 691.8, "vol": 0.598}, {"ym": "2022-04", "close": 18.55, "mom": -0.3206, "pe": 48.22, "ttm": 9.75, "eq": "2022-01-30", "margin": 0.3623, "growth": 0.8114, "rev": 26.9, "mcap": 470.2, "vol": 0.774}, {"ym": "2022-05", "close": 18.67, "mom": -0.559, "pe": 48.53, "ttm": 9.75, "eq": "2022-01-30", "margin": 0.3623, "growth": 0.8114, "rev": 26.9, "mcap": 473.3, "vol": 0.608}, {"ym": "2022-06", "close": 15.16, "mom": -0.6626, "pe": 40.66, "ttm": 9.46, "eq": "2022-05-01", "margin": 0.3202, "growth": 0.5741, "rev": 29.5, "mcap": 384.6, "vol": 0.631}, {"ym": "2022-07", "close": 18.16, "mom": -0.2984, "pe": 48.71, "ttm": 9.46, "eq": "2022-05-01", "margin": 0.3202, "growth": 0.5741, "rev": 29.5, "mcap": 460.7, "vol": 0.731}, {"ym": "2022-08", "close": 15.09, "mom": -0.4789, "pe": 40.48, "ttm": 9.46, "eq": "2022-05-01", "margin": 0.3202, "growth": 0.5741, "rev": 29.5, "mcap": 382.8, "vol": 0.749}, {"ym": "2022-09", "close": 12.14, "mom": -0.8089, "pe": 39.46, "ttm": 7.74, "eq": "2022-07-31", "margin": 0.2603, "growth": 0.0893, "rev": 29.7, "mcap": 305.4, "vol": 0.688}, {"ym": "2022-10", "close": 13.5, "mom": -0.3172, "pe": 43.88, "ttm": 7.74, "eq": "2022-07-31", "margin": 0.2603, "growth": 0.0893, "rev": 29.7, "mcap": 339.7, "vol": 0.604}, {"ym": "2022-11", "close": 16.92, "mom": -0.0976, "pe": 55.0, "ttm": 7.74, "eq": "2022-07-31", "margin": 0.2603, "growth": 0.0893, "rev": 29.7, "mcap": 425.7, "vol": 0.724}, {"ym": "2022-12", "close": 14.61, "mom": -0.0357, "pe": 61.3, "ttm": 5.96, "eq": "2022-10-30", "margin": 0.2085, "growth": -0.3206, "rev": 28.6, "mcap": 365.1, "vol": 0.689}, {"ym": "2023-01", "close": 19.54, "mom": 0.0735, "pe": 81.99, "ttm": 5.96, "eq": "2022-10-30", "margin": 0.2085, "growth": -0.3206, "rev": 28.6, "mcap": 488.3, "vol": 0.772}, {"ym": "2023-02", "close": 23.22, "mom": 0.4308, "pe": 97.43, "ttm": 5.96, "eq": "2022-10-30", "margin": 0.2085, "growth": -0.3206, "rev": 28.6, "mcap": 580.3, "vol": 0.717}, {"ym": "2023-03", "close": 27.78, "mom": 0.8279, "pe": 159.44, "ttm": 4.37, "eq": "2023-01-29", "margin": 0.1619, "growth": -0.8032, "rev": 27.0, "mcap": 696.4, "vol": 0.527}, {"ym": "2023-04", "close": 27.75, "mom": 0.721, "pe": 159.27, "ttm": 4.37, "eq": "2023-01-29", "margin": 0.1619, "growth": -0.8032, "rev": 27.0, "mcap": 695.7, "vol": 0.563}, {"ym": "2023-05", "close": 37.83, "mom": 0.8044, "pe": 217.12, "ttm": 4.37, "eq": "2023-01-29", "margin": 0.1619, "growth": -0.8032, "rev": 27.0, "mcap": 948.4, "vol": 0.611}, {"ym": "2023-06", "close": 42.3, "mom": 1.0627, "pe": 219.75, "ttm": 4.79, "eq": "2023-04-30", "margin": 0.1852, "growth": -0.6797, "rev": 25.9, "mcap": 1053.3, "vol": 0.399}, {"ym": "2023-07", "close": 46.73, "mom": 0.8725, "pe": 242.77, "ttm": 4.79, "eq": "2023-04-30", "margin": 0.1852, "growth": -0.6797, "rev": 25.9, "mcap": 1163.6, "vol": 0.359}, {"ym": "2023-08", "close": 49.35, "mom": 0.7543, "pe": 256.38, "ttm": 4.79, "eq": "2023-04-30", "margin": 0.1852, "growth": -0.6797, "rev": 25.9, "mcap": 1228.8, "vol": 0.376}, {"ym": "2023-09", "close": 43.5, "mom": 0.4487, "pe": 105.28, "ttm": 10.32, "eq": "2023-07-30", "margin": 0.3159, "growth": 0.2882, "rev": 32.7, "mcap": 1087.1, "vol": 0.499}, {"ym": "2023-10", "close": 40.78, "mom": 0.3853, "pe": 98.7, "ttm": 10.32, "eq": "2023-07-30", "margin": 0.3159, "growth": 0.2882, "rev": 32.7, "mcap": 1019.1, "vol": 0.529}, {"ym": "2023-11", "close": 46.77, "mom": 0.2123, "pe": 113.2, "ttm": 10.32, "eq": "2023-07-30", "margin": 0.3159, "growth": 0.2882, "rev": 32.7, "mcap": 1168.8, "vol": 0.369}, {"ym": "2023-12", "close": 49.52, "mom": 0.1578, "pe": 65.39, "ttm": 18.89, "eq": "2023-10-29", "margin": 0.4209, "growth": 1.1541, "rev": 44.9, "mcap": 1235.0, "vol": 0.349}]}]};
+const CARDS=[["The Fool", "major", 255, 255, 55, "Curious", "Endeavor", "Begin"], ["The Magus", "major", 255, 255, 0, "Inward", "Vigor", "Manifest"], ["The Priestess", "major", 42, 42, 255, "Hidden", "Intelligence", "Divine"], ["The Empress", "major", 0, 170, 0, "Pregnant", "Devotion", "Nurture"], ["The Emperor", "major", 255, 0, 0, "Just", "Absolution", "Command"], ["The Hierophant", "major", 255, 102, 0, "Illuminated", "Truth", "Teach"], ["The Lovers", "major", 255, 138, 13, "Brave", "Decision", "Unite"], ["The Chariot", "major", 255, 193, 3, "Conquered", "Ego", "Conquer"], ["The Adjustment", "major", 0, 170, 68, "Balanced", "Law", "Balance"], ["The Hermit", "major", 85, 212, 0, "Deep", "Disillusionment", "Reflect"], ["Fortune", "major", 178, 0, 109, "Projected", "Wealth", "Prosper"], ["Lust", "major", 182, 234, 0, "Passionate", "Energy", "Passion"], ["The Hanged Man", "major", 0, 102, 255, "Sacrificial", "Solution", "Surrender"], ["Death", "major", 0, 136, 131, "Cyclical", "Rebirth", "Transform"], ["Art", "major", 42, 42, 255, "Appropriate", "Measurement", "Synthesize"], ["The Devil", "major", 145, 0, 178, "Illuminating", "Darkness", "Tempt"], ["The Tower", "major", 255, 0, 0, "Productive", "Destruction", "Reconstruct"], ["The Star", "major", 178, 0, 109, "Reckless", "Progress", "Innovate"], ["The Moon", "major", 206, 0, 82, "Intuitive", "Knowledge", "Illusion"], ["The Sun", "major", 255, 138, 13, "Confident", "Illumination", "Illuminate"], ["The Aeon", "major", 255, 69, 69, "Liberating", "Power", "Awaken"], ["The Universe", "major", 145, 0, 178, "Karmic", "Conclusion", "Complete"], ["Ace of Wands", "wands", 255, 255, 255, "Pioneering", "Spirit", "Initiate"], ["Dominion of Wands", "wands", 0, 148, 214, "Assertive", "Will", "Govern"], ["Virtue of Wands", "wands", 206, 0, 82, "Creative", "Harmony", "Establish"], ["Completion of Wands", "wands", 142, 0, 100, "Inner", "Order", "Perfect"], ["Strife of Wands", "wands", 255, 138, 13, "Challenging", "Impulse", "Challenge"], ["Victory of Wands", "wands", 255, 168, 168, "Bright", "Personality", "Succeed"], ["Valour of Wands", "wands", 255, 193, 3, "Renewable", "Capacity", "Endure"], ["Swiftness of Wands", "wands", 178, 0, 109, "Unexpected", "Motivation", "Communicate"], ["Strength of Wands", "wands", 145, 0, 178, "Spiritual", "Wholeness", "Strengthen"], ["Oppression of Wands", "wands", 255, 255, 0, "Self", "Determination", "Subjugate"], ["Prince of Wands", "wands", 243, 111, 12, "Attractive", "Arrogance", "Inspire"], ["Princess of Wands", "wands", 170, 106, 0, "Enthusiastic", "Love", "Transform"], ["Queen of Wands", "wands", 128, 51, 128, "Righteous", "Vision", "Transform"], ["Knight of Wands", "wands", 244, 31, 33, "Personal", "Potential", "Inspire"], ["Ace of Cups", "cups", 250, 250, 250, "Experiencing", "Grace", "Embody"], ["Love of Cups", "cups", 174, 177, 178, "Dissolving", "Boundaries", "Exchange"], ["Abundance of Cups", "cups", 0, 0, 0, "Overflowing", "Value", "Flow"], ["Luxury of Cups", "cups", 42, 42, 255, "Emotional", "Prosperity", "Indulge"], ["Disappointment of Cups", "cups", 255, 39, 0, "Painful", "Birth", "Nurture"], ["Pleasure of Cups", "cups", 251, 180, 2, "Sensual", "Desire", "Indulge"], ["Debauch of Cups", "cups", 0, 170, 0, "Ephemeral", "Pleasure", "Dissipate"], ["Indolence of Cups", "cups", 255, 138, 13, "Abandoned", "Values", "Forsake"], ["Happiness of Cups", "cups", 178, 0, 109, "Optimistic", "Future", "Fulfill"], ["Satiety of Cups", "cups", 100, 79, 14, "Satisfied", "Being", "Satiate"], ["Prince of Cups", "cups", 117, 112, 139, "Sincere", "Emotion", "Embrace"], ["Princess of Cups", "cups", 117, 112, 139, "Esoteric", "Intuition", "Imagine"], ["Queen of Cups", "cups", 1, 52, 255, "Feminine", "Wisdom", "Comprehend"], ["Knight of Cups", "cups", 117, 32, 161, "Renouncing", "Instincts", "Offer"], ["Ace of Swords", "swords", 242, 242, 242, "Mindful", "Activities", "Discern"], ["Peace of Swords", "swords", 146, 161, 188, "Seeking", "Balance", "Harmonize"], ["Sorrow of Swords", "swords", 117, 66, 0, "Growing", "Pains", "Mourn"], ["Truce of Swords", "swords", 84, 11, 85, "Arranging", "Peace", "Perfect"], ["Defeat of Swords", "swords", 255, 111, 99, "Passive", "Suffering", "Yield"], ["Science of Swords", "swords", 255, 95, 93, "Objective", "Understanding", "Examine"], ["Futility of Swords", "swords", 231, 221, 23, "Stupid", "Trust", "Surrender"], ["Interference of Swords", "swords", 133, 27, 28, "Total", "Correlation", "Hinder"], ["Cruelty of Swords", "swords", 51, 0, 68, "Psychopathic", "Extremes", "Torment"], ["Ruin of Swords", "swords", 65, 60, 5, "Disruptive", "Ending", "Conclude"], ["Prince of Swords", "swords", 243, 238, 12, "Breaking", "Chains", "Invent"], ["Princess of Swords", "swords", 170, 234, 0, "Intellectual", "Revolution", "Rebel"], ["Queen of Swords", "swords", 128, 179, 128, "Independent", "Resourcefulness", "Discern"], ["Knight of Swords", "swords", 244, 158, 33, "Mental", "Strength", "Focus"], ["Ace of Disks", "disks", 255, 246, 205, "Tangible", "Matter", "Materialize"], ["Change of Disks", "disks", 166, 153, 142, "Mirrored", "Reality", "Transform"], ["Works of Disks", "disks", 202, 184, 184, "Crystallized", "Force", "Construct"], ["Power of Disks", "disks", 67, 136, 146, "Reinforced", "Stability", "Consolidate"], ["Worry of Disks", "disks", 132, 56, 56, "Unfortunate", "Thought", "Concern"], ["Success of Disks", "disks", 163, 121, 15, "Heavenly", "Conditions", "Succeed"], ["Failure of Disks", "disks", 158, 163, 15, "Prolonged", "Emptiness", "Vanish"], ["Prudence of Disks", "disks", 174, 145, 98, "Comprehensive", "View", "Cultivate"], ["Gain of Disks", "disks", 67, 146, 130, "Material", "Adequacy", "Acquire"], ["Wealth of Disks", "disks", 57, 57, 13, "Prosperous", "Foundation", "Accumulate"], ["Prince of Disks", "disks", 116, 238, 12, "Industrious", "Temperament", "Cultivate"], ["Princess of Disks", "disks", 43, 234, 0, "Physical", "Connection", "Nurture"], ["Queen of Disks", "disks", 0, 179, 128, "Luxurious", "Matriarchy", "Ground"], ["Knight of Disks", "disks", 116, 158, 33, "Masculine", "Influence", "Commune"]];
+const SP=DATA.sprites.map((s,i)=>({...s,ring:i?'#7fe0b0':'#ffd27a'}));
+const N=SP[0].months.length;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const Rof=mom=>128+127*Math.tanh(mom/0.35);
+const Bof=pe=>255*clamp(Math.log(pe/5)/Math.log(60),0,1);
+const Gm=mg=>255*clamp(mg/0.5,0,1);
+const Gg=g=>128+127*Math.tanh(g/0.5);
+SP.forEach(s=>s.months.forEach(m=>{m.R=Rof(m.mom);m.B=Bof(m.pe);m.Gm=Gm(m.margin);m.Gg=Gg(m.growth)}));
+const MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const label=ym=>{const[y,m]=ym.split('-');return MN[+m-1]+' '+y};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// islands: group cards sharing R,B
+const isl={};CARDS.forEach(c=>{const k=c[2]+','+c[4];(isl[k]=isl[k]||[]).push(c)});
+const ISL=Object.values(isl).map(cs=>({r:cs[0][2],b:cs[0][4],cards:cs.sort((a,b)=>a[3]-b[3])}));
+
+const cv=document.getElementById('cv'),fig=document.getElementById('fig'),tip=document.getElementById('tip');
+const ctx=cv.getContext('2d');
+let W=0,PAD=0,S=0,field=null;
+const st={t:0,dir:0,speed:3,trail:true,names:false,show:[true,true],gmode:'growth'};
+const gk=()=>st.gmode==='growth'?'Gg':'Gm';
+
+function size(){
+  const dpr=Math.min(2,window.devicePixelRatio||1);
+  W=fig.clientWidth;cv.width=W*dpr;cv.height=W*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
+  PAD=Math.max(38,W*0.09);S=W-PAD*1.4;
+  const off=document.createElement('canvas');off.width=off.height=64;const o=off.getContext('2d');
+  const img=o.createImageData(64,64);
+  for(let y=0;y<64;y++)for(let x=0;x<64;x++){const i=(y*64+x)*4;img.data[i]=x/63*255*.55;img.data[i+1]=0;img.data[i+2]=(63-y)/63*255*.55;img.data[i+3]=255}
+  o.putImageData(img,0,0);field=off;
+}
+const X=r=>PAD+r/255*S, Y=b=>PAD*0.4+(1-b/255)*S;
+
+function sample(s,t){
+  const i=Math.floor(t),f=t-i,a=s.months[i],b=s.months[Math.min(i+1,N-1)];
+  const L=(p)=>a[p]+(b[p]-a[p])*f;
+  return {R:L('R'),G:L(gk()),B:L('B'),vol:L('vol'),m:f<0.5?a:b};
+}
+function nearest(R,B,n=3,G){
+  return CARDS.map(c=>({c,d:G==null?Math.hypot(c[2]-R,c[4]-B):Math.hypot(c[2]-R,c[3]-G,c[4]-B)})).sort((a,b)=>a.d-b.d).slice(0,n);
+}
+
+function draw(now){
+  ctx.clearRect(0,0,W,W);
+  ctx.fillStyle='#06040e';ctx.fillRect(0,0,W,W);
+  ctx.imageSmoothingEnabled=true;ctx.drawImage(field,X(0),Y(255),S,S);
+  // grid
+  ctx.strokeStyle='rgba(201,169,110,.16)';ctx.lineWidth=1;
+  for(let v=0;v<=256;v+=64){ctx.beginPath();ctx.moveTo(X(v),Y(0));ctx.lineTo(X(v),Y(255));ctx.stroke();ctx.beginPath();ctx.moveTo(X(0),Y(v));ctx.lineTo(X(255),Y(v));ctx.stroke()}
+  ctx.setLineDash([4,5]);ctx.strokeStyle='rgba(221,216,196,.45)';ctx.beginPath();ctx.moveTo(X(128),Y(0));ctx.lineTo(X(128),Y(255));ctx.stroke();ctx.setLineDash([]);
+  // axes labels
+  const small=W<520;ctx.fillStyle='#8a7f68';ctx.font=`${small?11:12}px EB Garamond,serif`;ctx.textAlign='center';
+  [[Math.log(0.6),'−40%'],[0,'0%'],[Math.log(1.5),'+50%']].forEach(([l,t])=>{if(small&&t==='+50%')return;ctx.fillText(t,X(Rof(l)),Y(0)+15)});
+  ctx.font=`600 ${small?11:12}px Cinzel,serif`;ctx.fillStyle='#c9a96e';
+  ctx.fillText(small?'R · WILL':'R · WILL — 6-month price change',X(128),Y(0)+(small?30:32));
+  ctx.textAlign='right';ctx.font=`${small?11:12}px EB Garamond,serif`;ctx.fillStyle='#8a7f68';
+  [8,15,30,60,120,240].forEach(pe=>ctx.fillText(pe,X(0)-6,Y(Bof(pe))+4));
+  ctx.save();ctx.translate(12,Y(128));ctx.rotate(-Math.PI/2);ctx.textAlign='center';ctx.font=`600 ${small?11:12}px Cinzel,serif`;ctx.fillStyle='#c9a96e';
+  ctx.fillText(small?'B · BELIEF (P/E)':'B · BELIEF — price ÷ yearly profit',0,0);ctx.restore();
+  // islands
+  ISL.forEach(is=>{
+    const x=X(is.r),y=Y(is.b),n=is.cards.length;
+    is.cards.slice().reverse().forEach((c,k)=>{const rad=3.2+(n-1-k)*2.6;
+      ctx.beginPath();ctx.arc(x,y,rad,0,Math.PI*2);ctx.fillStyle=`rgb(${c[2]},${c[3]},${c[4]})`;ctx.fill();
+      ctx.lineWidth=1;ctx.strokeStyle='rgba(6,4,14,.9)';ctx.stroke();});
+    if(st.names&&!small){ctx.font='11px EB Garamond,serif';ctx.fillStyle='rgba(221,216,196,.7)';ctx.textAlign='left';
+      ctx.fillText(is.cards[is.cards.length-1][0]+(n>1?` +${n-1}`:''),x+6+n*2,y+3)}
+  });
+  // sprites
+  SP.forEach((s,si)=>{
+    if(!st.show[si])return;
+    if(st.trail){
+      const from=Math.max(0,Math.floor(st.t)-11);
+      ctx.lineWidth=1.6;
+      for(let i=from;i<Math.floor(st.t);i++){const a=s.months[i],b=s.months[i+1];const al=0.15+0.6*(i-from)/12;
+        ctx.strokeStyle=si?`rgba(127,224,176,${al})`:`rgba(255,210,122,${al})`;
+        ctx.beginPath();ctx.moveTo(X(a.R),Y(a.B));ctx.lineTo(X(b.R),Y(b.B));ctx.stroke();
+        ctx.beginPath();ctx.arc(X(a.R),Y(a.B),1.8,0,7);ctx.fillStyle=ctx.strokeStyle;ctx.fill();}
+    }
+    const p=sample(s,st.t);
+    const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const amp=reduce?0:p.vol*W*0.012, ph=now/1000*(4+si);
+    const x=X(p.R)+amp*Math.sin(ph*2.3+si)*Math.cos(ph*.7), y=Y(p.B)+amp*Math.cos(ph*1.9+si*2)*Math.sin(ph*1.1);
+    const col=`rgb(${p.R|0},${p.G|0},${p.B|0})`, rad=Math.max(9,W*0.022);
+    const g=ctx.createRadialGradient(x,y,0,x,y,rad*2.6);g.addColorStop(0,`rgba(${p.R|0},${p.G|0},${p.B|0},.5)`);g.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.beginPath();ctx.arc(x,y,rad*2.6,0,7);ctx.fillStyle=g;ctx.fill();
+    ctx.beginPath();ctx.arc(x,y,rad,0,7);ctx.fillStyle=col;ctx.fill();
+    ctx.lineWidth=2;ctx.strokeStyle=s.ring;ctx.stroke();
+    // body gauge: a green arc whose sweep is G, the sprite's height above the floor
+    ctx.beginPath();ctx.arc(x,y,rad+5,-Math.PI/2,-Math.PI/2+Math.PI*2*p.G/255);ctx.lineWidth=3;ctx.strokeStyle='rgba(111,220,140,.95)';ctx.stroke();
+    ctx.font='600 12px Cinzel,serif';ctx.fillStyle=s.ring;ctx.textAlign='center';ctx.fillText(s.ticker,x,y-rad-6);
+  });
+}
+
+function pct(x){return (x>=0?'+':'−')+Math.abs(x*100).toFixed(0)+'%'}
+function willWord(m){return m>0.25?'surging':m>0.08?'rising':m>-0.08?'drifting':m>-0.25?'falling':'falling hard'}
+function readouts(){
+  const i=Math.round(st.t);
+  document.getElementById('readouts').innerHTML=SP.map((s,si)=>{
+    const m=s.months[Math.min(i,N-1)],ch=Math.exp(m.mom)-1;
+    const G=m[gk()],nb=nearest(m.R,m.B),nb3=nearest(m.R,m.B,3,G);
+    const body=st.gmode==='growth'?`Body is ${m.growth>0.05?'growing':m.growth<-0.05?'shrinking':'holding'}: yearly profit ${pct(Math.exp(m.growth)-1)} vs the year before.`:`Body keeps ${(m.margin*100).toFixed(0)}¢ of profit from each $1 of sales.`;
+    const nbl=(arr)=>arr.map(o=>`<div><span class="dot" style="background:rgb(${o.c[2]},${o.c[3]},${o.c[4]})"></span>${esc(o.c[0])} · <i>${esc(o.c[5])} ${esc(o.c[6])}</i></div>`).join('');
+    return `<div class="card" style="opacity:${st.show[si]?1:.45}">
+      <h3><span class="orb" style="background:rgb(${m.R|0},${G|0},${m.B|0});color:${s.ring}"></span>${esc(s.name)} <span class="k" style="font-size:14px">${esc(s.ticker)}</span></h3>
+      <p class="say">Will is ${willWord(m.mom)} (${pct(ch)} in 6 months). Buyers pay $${m.pe.toFixed(0)} for each $1 of last year's profit. ${body}</p>
+      <div class="row"><span class="k">Price (split-adjusted)</span><span>$${m.close.toFixed(2)}</span></div>
+      <div class="row"><span class="k">Company value</span><span>$${m.mcap>=1000?(m.mcap/1000).toFixed(2)+' T':m.mcap.toFixed(0)+' B'}</span></div>
+      <div class="row"><span class="k">Last year's sales</span><span>$${m.rev.toFixed(1)} B</span></div>
+      <div class="row"><span class="k">Last year's profit</span><span>$${m.ttm.toFixed(1)} B</span></div>
+      <div class="row"><span class="k">Profit margin</span><span>${(m.margin*100).toFixed(1)}%</span></div>
+      <div class="row"><span class="k">Profit growth (yr/yr)</span><span>${pct(Math.exp(m.growth)-1)}</span></div>
+      <div class="row"><span class="k">Profit known through</span><span>${esc(m.eq)}</span></div>
+      <div class="row"><span class="k">Colour (R, G, B)</span><span>${m.R|0}, ${G|0}, ${m.B|0}</span></div>
+      <div class="row"><span class="k">Jumpiness</span><span>${(m.vol*100).toFixed(0)}% a year</span></div>
+      <div class="nb"><div class="k" style="font-family:Cinzel,serif;font-size:12px">Nearest cards in the full cube (R, G, B)</div>${nbl(nb3)}
+      <div class="k" style="font-family:Cinzel,serif;font-size:12px;margin-top:6px">Nearest islands on the map (shadow, R and B only)</div>${nbl(nb)}</div>
+    </div>`}).join('');
+  document.getElementById('date').textContent=label(SP[0].months[Math.min(i,N-1)].ym);
+  document.getElementById('slider').value=i;
+}
+
+// transport
+const playBtn=document.getElementById('play'),backBtn=document.getElementById('back');
+function setDir(d){st.dir=d;playBtn.classList.toggle('on',d===1);backBtn.classList.toggle('on',d===-1);playBtn.textContent=d===1?'❚❚ Pause':'▶ Play'}
+playBtn.onclick=()=>{if(st.dir!==1&&st.t>=N-1)st.t=0;setDir(st.dir===1?0:1)};
+backBtn.onclick=()=>{if(st.dir!==-1&&st.t<=0)st.t=N-1;setDir(st.dir===-1?0:-1)};
+document.getElementById('stepF').onclick=()=>{setDir(0);st.t=Math.min(N-1,Math.round(st.t)+1);readouts()};
+document.getElementById('stepB').onclick=()=>{setDir(0);st.t=Math.max(0,Math.round(st.t)-1);readouts()};
+document.getElementById('slider').oninput=e=>{setDir(0);st.t=+e.target.value;readouts()};
+document.getElementById('speed').onchange=e=>st.speed=+e.target.value;
+const tog=(id,fn)=>{const b=document.getElementById(id);b.onclick=()=>{b.classList.toggle('on',fn());readouts()}};
+tog('tTrail',()=>st.trail=!st.trail);tog('tNames',()=>st.names=!st.names);
+tog('tA',()=>st.show[0]=!st.show[0]);
+const gb=document.getElementById('gGrowth'),gmb=document.getElementById('gMargin');
+const setG=md=>{st.gmode=md;gb.classList.toggle('on',md==='growth');gmb.classList.toggle('on',md==='margin');readouts()};
+gb.onclick=()=>setG('growth');gmb.onclick=()=>setG('margin');tog('tN',()=>st.show[1]=!st.show[1]);
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT')return;
+  if(e.key===' '){e.preventDefault();playBtn.click()}else if(e.key==='ArrowRight')document.getElementById('stepF').click();else if(e.key==='ArrowLeft')document.getElementById('stepB').click()});
+
+// island tooltip
+function hover(cx,cy){
+  const r=cv.getBoundingClientRect(),x=cx-r.left,y=cy-r.top;
+  let best=null,bd=1e9;ISL.forEach(is=>{const d=Math.hypot(X(is.r)-x,Y(is.b)-y);if(d<bd){bd=d;best=is}});
+  if(!best||bd>14){tip.style.display='none';return}
+  tip.innerHTML=`<b>R ${best.r} · B ${best.b}</b>`+(best.cards.length>1?`<div class="k" style="color:#8a7f68">${best.cards.length} floors, lowest G first</div>`:'')+
+    best.cards.map(c=>`<div style="display:flex;gap:6px;align-items:center"><span class="dot" style="background:rgb(${c[2]},${c[3]},${c[4]})"></span>${esc(c[0])} <span style="color:#8a7f68">G ${c[3]}</span></div><div style="font-style:italic;color:#a89c80;margin-left:16px">${esc(c[7])} · ${esc(c[5])} ${esc(c[6])}</div>`).join('');
+  tip.style.display='block';
+  const tx=Math.min(x+14,W-250),ty=y+14>W-120?y-tip.offsetHeight-10:y+14;tip.style.left=Math.max(4,tx)+'px';tip.style.top=ty+'px';
+}
+cv.addEventListener('pointermove',e=>hover(e.clientX,e.clientY));
+cv.addEventListener('pointerdown',e=>hover(e.clientX,e.clientY));
+cv.addEventListener('pointerleave',()=>tip.style.display='none');
+
+let last=performance.now(),lastI=-1;
+function loop(now){
+  const dt=Math.min(0.1,(now-last)/1000);last=now;
+  if(st.dir){st.t+=st.dir*st.speed*dt;if(st.t>=N-1){st.t=N-1;setDir(0)}if(st.t<=0){st.t=0;setDir(0)}}
+  const i=Math.round(st.t);if(i!==lastI){lastI=i;readouts()}
+  draw(now);requestAnimationFrame(loop);
+}
+const ro=new ResizeObserver(()=>size());ro.observe(fig);size();readouts();requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
