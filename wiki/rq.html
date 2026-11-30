@@ -638,7 +638,7 @@ function renderMap() {
   const hlKind = mode === "clean" && cleanKind ? cleanKind : null;
   drawOrder().forEach(f => {
     const cx = f.x + f.w / 2, cy = f.y + f.h / 2, lv = lvl(f);
-    const g = el("g", { "data-t": "furn", "data-id": f.id, transform: `translate(${cx} ${cy}) rotate(${f.rot || 0})`, style: mode === "layout" ? "cursor:move" : "pointer-events:none" }, fg);
+    const g = el("g", { "data-t": "furn", "data-id": f.id, transform: `translate(${cx} ${cy}) rotate(${f.rot || 0})`, style: mode === "layout" ? "cursor:move" : "cursor:pointer" }, fg);
     const over = lv === "over", on = lv === "on", post = f.kind === "post", win = f.kind === "window", large = f.type === "large";
     const style = {
       fill: over ? "#c9c98a" : win ? "#3c6f78" : post ? "#1b1e27" : on ? "#333b55" : large ? "#2d2a3d" : "#262b39",
@@ -704,7 +704,7 @@ function renderMap() {
   // piles
   const pg = $("#piles"); pg.innerHTML = "";
   S.piles.forEach(p => {
-    const g = el("g", { transform: `translate(${p.x} ${p.y})`, "data-t": "pile", "data-id": p.id, style: mode === "layout" ? "pointer-events:none" : (mode === "piles" ? "cursor:move" : "cursor:pointer") }, pg);
+    const g = el("g", { transform: `translate(${p.x} ${p.y})`, "data-t": "pile", "data-id": p.id, style: mode === "piles" ? "cursor:move" : "cursor:pointer" }, pg);
     const { pos, outer, items } = dotLayout(p);
     const total = S.items.filter(i => i.pileId === p.id).length;
     const fogShare = total === 0 ? 1 : items.length === 0 ? 0 : items.filter(i => !i.homeId || i.homeId === "idk").length / items.length;
@@ -739,7 +739,7 @@ function renderMap() {
   S.spots.forEach(sp => {
     const p = spotPos(sp), open = sp.actions.filter(actOpen), k = open[0] ? kindOf(open[0]) : null;
     const hot = hlKind && open.some(a => a.kind === hlKind), dim = (hlKind && !hot) || (mode === "clean" && cleanHome);
-    const g = el("g", { transform: `translate(${p.x} ${p.y})`, "data-t": "spot", "data-id": sp.id, opacity: dim ? .18 : 1, style: mode === "layout" ? "pointer-events:none" : (mode === "spots" ? "cursor:move" : "cursor:pointer") }, sg);
+    const g = el("g", { transform: `translate(${p.x} ${p.y})`, "data-t": "spot", "data-id": sp.id, opacity: dim ? .18 : 1, style: mode === "spots" ? "cursor:move" : "cursor:pointer" }, sg);
     const r = 22 * u * (hot ? 1.25 : 1), c = k ? k.color : (sp.actions.length ? "#6fcf97" : "#98a0b3");
     const ring = el("circle", { r, fill: "#161922", stroke: c, "stroke-width": 5 * u }, g); if (hot) ring.setAttribute("class", "pulse");
     const ic = el("text", { y: r * .34, "text-anchor": "middle", "font-size": r * .95, style: "pointer-events:none" }, g);
@@ -786,7 +786,9 @@ svg.addEventListener("pointerdown", e => {
   if (ptrs.size === 2) { startPinch(); return; }
   if (ptrs.size > 2) return;
   const p = pt(e), t = e.target.closest("[data-t]"), type = t && t.dataset.t, id = t && t.dataset.id;
-  tap = { x: e.clientX, y: e.clientY, moved: false, type, id };
+  const cands = []; try { document.elementsFromPoint(e.clientX, e.clientY).forEach(n => { const q = n.closest && n.closest("[data-t]"), ty = q && q.dataset.t; if ((ty === "pile" || ty === "spot" || ty === "furn") && !cands.some(c => c.type === ty && c.id === q.dataset.id)) cands.push({ type: ty, id: q.dataset.id }); }); } catch (_) {}
+  cands.sort((a, b) => (a.type === "furn") - (b.type === "furn"));            // spots and piles first, then furniture, each in the order they sit on the map
+  tap = { x: e.clientX, y: e.clientY, moved: false, type, id, cands, prevSel: sel ? { type: sel.type, id: sel.id } : null };
   if (placing && mode === "piles" && (!t || type === "bg" || type === "furn")) {
     const pile = { id: uid(), name: "New pile", x: snap(p.x), y: snap(p.y) };
     const b4 = snapshot(); S.piles.push(pile); pushUndo("Add pile", b4); sel = { type: "pile", id: pile.id }; placing = false; tap = null; setTimeout(() => $("#sheet").classList.remove("collapsed"), 450); save(); render(); focusId("pname"); return;
@@ -802,7 +804,7 @@ svg.addEventListener("pointerdown", e => {
   else if (type === "furn" && mode === "layout") { sel = { type: "furn", id }; drag = { kind: "move", f: f0, dx: p.x - f0.x, dy: p.y - f0.y }; renderPanel(); }
   else if (type === "pile" && mode === "piles") { const q = S.piles.find(x => x.id === id); drag = { kind: "pile", q, dx: p.x - q.x, dy: p.y - q.y }; }
   else if (type === "spot" && mode === "spots") { const q = S.spots.find(x => x.id === id); const sp0 = spotPos(q); drag = { kind: "spot", q, dx: p.x - sp0.x, dy: p.y - sp0.y }; }
-  else if (type === "pile" || type === "spot") { /* a tap opens its menu */ }
+  else if (type === "pile" || type === "spot") { const uf = mode === "layout" && cands.find(c => c.type === "furn"), fu = uf && S.furniture.find(x => x.id === uf.id); if (fu) drag = { kind: "move", f: fu, dx: p.x - fu.x, dy: p.y - fu.y }; /* a tap switches to its mode or opens its menu */ }
   else drag = { kind: "pan", view0: { ...view } };
   dragBefore = drag && drag.kind !== "pan" ? snapshot() : null;
   renderMap();
@@ -855,9 +857,18 @@ function endPointer(e) {
 svg.addEventListener("pointerup", endPointer);
 svg.addEventListener("pointercancel", endPointer);
 function handleTap(t) {
-  if (t.type === "pile") { sel = { type: "pile", id: t.id }; menu = { type: "pile", id: t.id }; renderPanel(); renderMenu(); renderMap(); return; }
+  const pv = t.prevSel, c = t.cands || [];
+  if (c.length > 1 && pv && c[0].type === pv.type && c[0].id === pv.id) t = { ...t, type: c[1].type, id: c[1].id, cyc: true };      // tapping the same spot again picks what is underneath
+  const open = () => setTimeout(() => $("#sheet").classList.remove("collapsed"), 100);
+  if (t.type === "furn" && (mode !== "layout" || t.cyc)) { sel = { type: "furn", id: t.id }; mode = "layout"; menu = null; render(); open(); return; }
+  if (t.type === "pile") {
+    sel = { type: "pile", id: t.id };
+    if (mode === "layout" || mode === "spots") { mode = "piles"; menu = null; render(); open(); return; }
+    menu = { type: "pile", id: t.id }; renderPanel(); renderMenu(); renderMap(); return;
+  }
   if (t.type === "spot") {
     sel = { type: "spot", id: t.id };
+    if (mode === "layout" || mode === "piles") { mode = "spots"; menu = null; render(); open(); return; }
     if (mode === "spots") { menu = null; renderPanel(); renderMenu(); renderMap(); return; }
     menu = { type: "spot", id: t.id }; renderMenu(); renderMap(); return;
   }
