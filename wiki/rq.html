@@ -89,6 +89,13 @@ input[type=color]{width:38px;height:34px;padding:2px;flex:none}
 .foot{margin-top:22px;padding-top:12px;border-top:1px solid var(--line);font-size:12px;color:var(--mute)}
 .pulse{animation:pulse 1.2s ease-in-out infinite}
 @keyframes pulse{50%{opacity:.45}}
+#ctx{position:fixed;z-index:95;display:none;width:250px;max-width:calc(100vw - 16px);max-height:72vh;overflow:auto;background:var(--panel);border:1px solid var(--furn-line);border-radius:14px;box-shadow:0 12px 40px #000a;padding:6px}
+#ctx.show{display:block}#ctx h4{margin:8px 8px 2px;font-size:12px;letter-spacing:.04em;opacity:.7;font-weight:600}
+#ctx button{display:block;width:100%;text-align:left;background:none;border:0;color:inherit;padding:11px 12px;border-radius:9px;font:inherit;font-size:15px;cursor:pointer}
+#ctx button:hover,#ctx button:active{background:#ffffff14}#ctx button.d{color:#e5707e}#ctx hr{border:0;border-top:1px solid #ffffff1c;margin:4px 6px}
+#toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:96;background:#000d;color:#fff;padding:9px 16px;border-radius:20px;font-size:14px;display:none;pointer-events:none}
+body.calm .tblink{animation:none}
+#map{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 @keyframes tblink{50%{opacity:.3}}.tblink{animation:tblink 1.1s ease-in-out infinite}
 #taskbar{position:fixed;top:var(--hh,66px);right:0;bottom:0;width:min(380px,94vw);z-index:70;background:var(--panel,#1a1d27);border-left:1px solid var(--line);transform:translateX(102%);transition:transform .22s ease;display:flex;flex-direction:column;box-shadow:-12px 0 30px rgba(0,0,0,.4)}
 #taskbar.show{transform:none}#taskbarback{position:fixed;top:var(--hh,66px);left:0;right:0;bottom:0;z-index:65;background:rgba(0,0,0,.45);display:none}#taskbarback.show{display:block}
@@ -204,6 +211,7 @@ details.inside summary{cursor:pointer;color:var(--mute);font-size:13px}
     <button id="redoBtn" class="ubtn r" title="Redo (Ctrl+Shift+Z)" aria-label="Redo" disabled>↷</button>
     <button id="histBtn" class="ubtn r" title="Recent changes" aria-label="Recent changes" disabled>🕘<b id="histN"></b></button>
     <button id="tasksBtn" class="ubtn r" title="Tasks" aria-label="Open tasks"><svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor"><circle cx="3" cy="3" r="1.8"/><circle cx="9" cy="3" r="1.8"/><circle cx="15" cy="3" r="1.8"/><circle cx="3" cy="9" r="1.8"/><circle cx="9" cy="9" r="1.8"/><circle cx="15" cy="9" r="1.8"/><circle cx="3" cy="15" r="1.8"/><circle cx="9" cy="15" r="1.8"/><circle cx="15" cy="15" r="1.8"/></svg><b id="tkN"></b></button>
+    <button id="sysBtn" class="ubtn r" title="Systems: gestures and menus" aria-label="Systems">⚙</button>
     <button id="syncBtn" class="ubtn r off" title="Sign in to sync" aria-label="Sign in and sync">☁<b id="syncN"></b></button>
   </div>
   <div class="prog"><div class="bar"><i id="bar"></i></div><span id="progtxt"></span></div>
@@ -252,10 +260,12 @@ details.inside summary{cursor:pointer;color:var(--mute);font-size:13px}
 <div id="tkback"></div>
 <aside id="taskbar" aria-label="Side bar"><div class="sh"><h2>Tasks</h2><button class="small" id="tkClose" aria-label="Close">✕</button></div><div class="sb" id="tkbody"></div></aside>
 <div id="gate"><div class="gbox"><h1>Room Quest</h1><p>Please sign in to open the quest.</p><p style="font-size:14px">Rooms already saved on this device are safe — they will be right here after you sign in.</p><button class="primary" id="gateGoogle">Continue with Google</button><br><button class="small" id="gateBtn" style="font-size:14px;padding:8px 16px">Use an email code instead</button></div></div>
+<div id="ctx" role="menu"></div><div id="toast"></div>
+<div class="dlgback" id="sysdlg"><div class="dlg" role="dialog" aria-label="Systems" id="sysbody"></div></div>
 <div class="dlgback" id="syncdlg"><div class="dlg" role="dialog" aria-label="Sync" id="syncbody"></div></div>
 
 <script>
-const APP_VERSION = "0.21", APP_DATE = "2026-11-28";   // bump this every time the app changes — it shows next to the name so you can tell which copy a device is running
+const APP_VERSION = "0.23", APP_DATE = "2026-11-30";   // bump this every time the app changes — it shows next to the name so you can tell which copy a device is running
 "use strict";
 const KEY = "roomquest.v1";
 const $ = s => document.querySelector(s);
@@ -468,6 +478,8 @@ let setupOpen = false, editWalls = false, viewMode = "top", sConfirm = "", sNote
 const ew = () => !!(S && S.shapeBase);                    // "editing the room shape" lives in the save file, so a reload keeps you in it
 const tplP = { kind: "rect", name: "My room", w: 144, l: 120, cw: 48, cl: 48, nw: 60, nd: 30, no: 40, ceil: 96 };
 let mode = "layout";            // layout | piles | spots | sort | clean
+const SYS_DEF = { rightClick: true, hold: true, holdMs: 500, floorTap: false, twoUndo: true, threeRedo: true, calm: false, tasksBtn: true };   // Systems settings: saved on THIS device only
+let SYS = (() => { try { return { ...SYS_DEF, ...JSON.parse(localStorage.getItem("roomquest.sys") || "{}") }; } catch (_) { return { ...SYS_DEF }; } })();
 let sel = null;                 // {type:'furn'|'pile'|'spot', id}
 let placing = false;            // next map tap drops a new pile
 let placingSpot = false;        // next map tap drops a new spot
@@ -768,6 +780,7 @@ let drag = null, tap = null, pinch = null;
 const ptrs = new Map();
 function pt(e) { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); }
 function startPinch() {
+  ctxHoldCancel();
   drag = null; tap = null; dragBefore = null;
   const [a, b] = [...ptrs.values()];
   pinch = { d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, view0: { ...view }, c0: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } };
@@ -781,6 +794,7 @@ function updatePinch() {
   applyView(); renderMap();
 }
 svg.addEventListener("pointerdown", e => {
+  if (e.button === 2) return;                                   // right-click opens the menu instead
   try { svg.setPointerCapture(e.pointerId); } catch (_) {}
   ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (ptrs.size === 2) { startPinch(); return; }
@@ -789,6 +803,7 @@ svg.addEventListener("pointerdown", e => {
   const cands = []; try { document.elementsFromPoint(e.clientX, e.clientY).forEach(n => { const q = n.closest && n.closest("[data-t]"), ty = q && q.dataset.t; if ((ty === "pile" || ty === "spot" || ty === "furn") && !cands.some(c => c.type === ty && c.id === q.dataset.id)) cands.push({ type: ty, id: q.dataset.id }); }); } catch (_) {}
   cands.sort((a, b) => (a.type === "furn") - (b.type === "furn"));            // spots and piles first, then furniture, each in the order they sit on the map
   tap = { x: e.clientX, y: e.clientY, moved: false, type, id, cands, prevSel: sel ? { type: sel.type, id: sel.id } : null };
+  ctxHoldStart(e, cands);
   if (placing && mode === "piles" && (!t || type === "bg" || type === "furn")) {
     const pile = { id: uid(), name: "New pile", x: snap(p.x), y: snap(p.y) };
     const b4 = snapshot(); S.piles.push(pile); pushUndo("Add pile", b4); sel = { type: "pile", id: pile.id }; placing = false; tap = null; setTimeout(() => $("#sheet").classList.remove("collapsed"), 450); save(); render(); focusId("pname"); return;
@@ -813,6 +828,7 @@ svg.addEventListener("pointermove", e => {
   if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (pinch) { updatePinch(); return; }
   if (tap && !tap.moved && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 8) tap.moved = true;
+  if (tap && tap.moved) ctxHoldCancel();
   if (!drag) return;
   const p = pt(e);
   if (drag.kind === "pan") {
@@ -838,7 +854,7 @@ svg.addEventListener("pointermove", e => {
   renderMap();
 });
 function endPointer(e) {
-  ptrs.delete(e.pointerId);
+  ctxHoldCancel(); ptrs.delete(e.pointerId);
   if (pinch) { if (ptrs.size < 2) { pinch = null; drag = null; tap = null; } return; }
   if (!tap && !drag) return;
   const wasTap = tap && !tap.moved, d = drag, t = tap; drag = null; tap = null;
@@ -873,6 +889,7 @@ function handleTap(t) {
     menu = { type: "spot", id: t.id }; renderMenu(); renderMap(); return;
   }
   if (t.type === "furn" || t.type === "resize" || t.type === "rotate" || t.type === "vert") return;
+  if (SYS.floorTap && !t.cyc) ctxOpen(t.x, t.y, [], pt({ clientX: t.x, clientY: t.y }));
   if (menu) { menu = null; renderMenu(); }
   if (mode === "layout" && sel) { sel = null; renderPanel(); renderMap(); }
 }
@@ -2055,6 +2072,83 @@ $("#panel").addEventListener("click", e => { const b = e.target.closest("[data-f
 $("#layoutbar").addEventListener("click", e => { const b = e.target.closest("[data-fx]"); if (b && houseOn) fxAct(b); });
 $("#panel").addEventListener("input", e => { const k = e.target.dataset && e.target.dataset.fxf; if (k && fxRoom && e.target.matches("input:not([type=checkbox]),textarea")) fxApply(k, e.target, false); });
 $("#panel").addEventListener("change", e => { const k = e.target.dataset && e.target.dataset.fxf; if (k && fxRoom) fxApply(k, e.target, true); });
+
+
+/* ---------- Systems (gestures + menus, per device) and the right-click / touch-and-hold menu ---------- */
+const sysSave = () => { try { localStorage.setItem("roomquest.sys", JSON.stringify(SYS)); } catch (_) {} };
+function sysApply() { document.body.classList.toggle("calm", !!SYS.calm); const tb = $("#tasksBtn"); if (tb) tb.style.display = SYS.tasksBtn ? "" : "none"; try { if (!SYS.tasksBtn && sideOpen) setSide(false); } catch (_) {} }
+function sysRender() {
+  const row = (k, t, d) => `<label class="chk" style="display:flex;gap:10px;align-items:flex-start;margin:12px 0"><input type="checkbox" data-sys="${k}" ${SYS[k] ? "checked" : ""} style="margin-top:3px"><span><b>${t}</b><br><span class="hint" style="margin:0">${d}</span></span></label>`;
+  $("#sysbody").innerHTML = `<h2 style="margin:0 0 4px">⚙ Systems</h2><p class="hint" style="margin:0 0 6px">These settings live on <b>this device</b>, so your iPad, phone and computer can each be different.</p>
+    <div class="hint" style="margin:14px 0 0"><b>MENUS</b></div>
+    ${row("rightClick", "Right-click menu", "Right-click anything on the map to add or change things.")}
+    ${row("hold", "Touch-and-hold menu", "Press and hold a finger on the map for the same menu.")}
+    <label style="margin:0 0 6px 28px">How long is a hold?<select data-sys="holdMs"><option value="350" ${SYS.holdMs == 350 ? "selected" : ""}>Quick (0.35 s)</option><option value="500" ${SYS.holdMs == 500 ? "selected" : ""}>Normal (0.5 s)</option><option value="750" ${SYS.holdMs == 750 ? "selected" : ""}>Slow (0.75 s)</option></select></label>
+    ${row("floorTap", "Tap empty floor for the menu", "A single tap on bare floor opens the menu. Tapping things still just selects them.")}
+    <div class="hint" style="margin:14px 0 0"><b>GESTURES</b> (touch screens)</div>
+    ${row("twoUndo", "Two-finger tap = undo", "Tap the map with two fingers at once, quickly, without moving.")}
+    ${row("threeRedo", "Three-finger tap = redo", "Same idea with three fingers.")}
+    <div class="hint" style="margin:14px 0 0"><b>DISPLAY</b></div>
+    ${row("calm", "Calm colors (no blinking)", "Tasks that are overdue stay solid red instead of blinking.")}
+    ${row("tasksBtn", "Show the Tasks button", "Turn this off to keep the top bar simple.")}
+    <div class="row" style="margin-top:14px"><button class="primary" data-sys="done">Done</button><button class="small" data-sys="reset">Reset to defaults</button></div>`;
+}
+$("#sysBtn").addEventListener("click", () => { sysRender(); $("#sysdlg").classList.add("show"); });
+$("#sysdlg").addEventListener("click", e => { if (e.target.id === "sysdlg") $("#sysdlg").classList.remove("show"); const b = e.target.closest("button[data-sys]"); if (!b) return; if (b.dataset.sys === "done") $("#sysdlg").classList.remove("show"); if (b.dataset.sys === "reset") { SYS = { ...SYS_DEF }; sysSave(); sysApply(); sysRender(); } });
+$("#sysdlg").addEventListener("change", e => { const k = e.target.dataset && e.target.dataset.sys; if (!k || k === "done" || k === "reset") return; SYS[k] = e.target.type === "checkbox" ? e.target.checked : +e.target.value; sysSave(); sysApply(); });
+function toast(t) { const n = $("#toast"); n.textContent = t; n.style.display = "block"; clearTimeout(toast.t); toast.t = setTimeout(() => n.style.display = "none", 1400); }
+
+let ctxFns = [], ctxAt = 0, holdT = null;
+function ctxClose() { $("#ctx").classList.remove("show"); ctxFns = []; }
+function ctxHoldCancel() { clearTimeout(holdT); holdT = null; }
+function ctxHoldStart(e, cands) {
+  ctxHoldCancel(); if (!SYS.hold || e.pointerType === "mouse" || !S.room) return;
+  const cx = e.clientX, cy = e.clientY, p = pt(e);
+  holdT = setTimeout(() => { holdT = null; if (ptrs.size !== 1 || !tap || tap.moved) return; drag = null; tap = null; dragBefore = null; ctxOpen(cx, cy, cands, p); }, SYS.holdMs);
+}
+const ctxEdit = (label, fn) => { const b4 = snapshot(); fn(); pushUndo(label, b4); save(); render(); };
+const ctxOpenSheet = () => setTimeout(() => $("#sheet").classList.remove("collapsed"), 100);
+function ctxSelect(type, id, md) { sel = { type, id }; mode = md; menu = null; render(); ctxOpenSheet(); }
+function ctxPanelAct(type, id, md, act) { sel = { type, id }; mode = md; menu = null; render(); const b = document.createElement("button"); b.dataset.act = act; b.hidden = true; $("#panel").appendChild(b); b.click(); b.remove(); }
+function ctxTask(fid) { tkDraft = tkNew(); if (fid) { tkDraft.type = "fresh"; tkDraft.furnId = fid; } tkAdd = true; tkEdit = null; setSide(true); renderTasks(); }
+function ctxAddFurn(p, ty) { ctxEdit("Add furniture", () => { const f = { id: uid(), name: ty === "large" ? "New large item" : "New furniture", x: snap(p.x - 150), y: snap(p.y - 150), w: 300, h: 300, shape: "rect", kind: "furn", type: ty, rot: 0, face: 0, locked: false, ht: ty === "large" ? 36 : 30, z: 0, level: "floor", onId: null, odx: 0, ody: 0, orot: 0 }; S.furniture.push(f); sel = { type: "furn", id: f.id }; mode = "layout"; }); ctxOpenSheet(); }
+function ctxAddPile(p) { ctxEdit("Add pile", () => { const q = { id: uid(), name: "New pile", x: snap(p.x), y: snap(p.y) }; S.piles.push(q); sel = { type: "pile", id: q.id }; mode = "piles"; }); ctxOpenSheet(); focusId("pname"); }
+function ctxAddSpot(p) { ctxEdit("Add spot", () => { const q = { id: uid(), title: "", note: "", x: snap(p.x), y: snap(p.y), furnId: null, dx: 0, dy: 0, actions: [] }; attachSpot(q); S.spots.push(q); sel = { type: "spot", id: q.id }; mode = "spots"; }); ctxOpenSheet(); focusId("stitle"); }
+function ctxSections(cands, p) {
+  const secs = [];
+  cands.slice(0, 3).forEach(c => {
+    if (c.type === "furn") { const f = S.furniture.find(x => x.id === c.id); if (!f) return;
+      secs.push({ title: "🪑 " + f.name, items: [["Edit this piece", () => ctxSelect("furn", f.id, "layout")], [f.shape === "ellipse" ? "Make it rectangular" : "Make it round", () => ctxEdit("Changed shape", () => { f.shape = f.shape === "ellipse" ? "rect" : "ellipse"; })], ["Turn 90°", () => ctxEdit("Turned " + f.name, () => { f.rot = ((f.rot || 0) + 90) % 360; })], ["Add a task to it", () => ctxTask(f.id)], ["Add a spot here", () => ctxAddSpot(p)], ["Duplicate", () => ctxEdit("Duplicated " + f.name, () => { const g = JSON.parse(JSON.stringify(f)); g.id = uid(); g.x += 30; g.y += 30; g.name = f.name + " copy"; S.furniture.push(g); sel = { type: "furn", id: g.id }; mode = "layout"; })], ["Remove it", () => ctxPanelAct("furn", f.id, "layout", "delF"), 1]] }); }
+    if (c.type === "pile") { const q = S.piles.find(x => x.id === c.id); if (!q) return;
+      secs.push({ title: "📦 " + (q.name || "Pile"), items: [["Edit this pile", () => ctxSelect("pile", q.id, "piles")], ["Remove pile", () => ctxPanelAct("pile", q.id, "piles", "delPile"), 1]] }); }
+    if (c.type === "spot") { const q = S.spots.find(x => x.id === c.id); if (!q) return;
+      secs.push({ title: "📍 " + (q.title || spotName(q)), items: [["Edit this spot", () => ctxSelect("spot", q.id, "spots")], ["Remove spot", () => ctxPanelAct("spot", q.id, "spots", "delSpot"), 1]] }); }
+  });
+  secs.push({ title: cands.length ? "Add here" : "Here", items: [["Add furniture", () => ctxAddFurn(p, "furniture")], ["Add a large item", () => ctxAddFurn(p, "large")], ["Add a pile", () => ctxAddPile(p)], ["Add a spot", () => ctxAddSpot(p)], ["Add a task", () => ctxTask(null)]] });
+  return secs;
+}
+function ctxOpen(cx, cy, cands, p) {
+  if (!S.room || houseOn) return; const el0 = $("#ctx"), secs = ctxSections(cands, p); ctxFns = []; let h = "";
+  secs.forEach((sc, i) => { h += (i ? "<hr>" : "") + `<h4>${esc(sc.title)}</h4>` + sc.items.map(it => { ctxFns.push(it[1]); return `<button data-ci="${ctxFns.length - 1}" class="${it[2] ? "d" : ""}">${it[0]}</button>`; }).join(""); });
+  el0.innerHTML = h; el0.classList.add("show"); ctxAt = Date.now();
+  const w = el0.offsetWidth, hh = el0.offsetHeight; el0.style.left = Math.max(8, Math.min(innerWidth - w - 8, cx + 4)) + "px"; el0.style.top = Math.max(8, Math.min(innerHeight - hh - 8, cy + 4)) + "px";
+}
+$("#ctx").addEventListener("click", e => { const b = e.target.closest("[data-ci]"); if (!b || Date.now() - ctxAt < 300) return; const fn = ctxFns[+b.dataset.ci]; ctxClose(); if (fn) fn(); });
+document.addEventListener("pointerdown", e => { if ($("#ctx").classList.contains("show") && !e.target.closest("#ctx")) ctxClose(); }, true);
+document.addEventListener("keydown", e => { if (e.key === "Escape") ctxClose(); });
+svg.addEventListener("contextmenu", e => {
+  e.preventDefault(); if (!SYS.rightClick || !S.room) return;
+  const cands = []; document.elementsFromPoint(e.clientX, e.clientY).forEach(n => { const q = n.closest && n.closest("[data-t]"), ty = q && q.dataset.t; if ((ty === "pile" || ty === "spot" || ty === "furn") && !cands.some(c => c.type === ty && c.id === q.dataset.id)) cands.push({ type: ty, id: q.dataset.id }); });
+  cands.sort((a, b) => (a.type === "furn") - (b.type === "furn")); ctxOpen(e.clientX, e.clientY, cands, pt(e));
+});
+/* two fingers tap = undo, three fingers tap = redo (like Procreate) */
+const tf = { pos: new Map(), n: 0, t: 0, moved: false };
+const tfStart = e => { if (e.pointerType !== "touch") return; tf.pos.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (tf.pos.size === 1) { tf.n = 1; tf.t = Date.now(); tf.moved = false; } tf.n = Math.max(tf.n, tf.pos.size); };
+const tfEnd = e => { if (!tf.pos.has(e.pointerId)) return; tf.pos.delete(e.pointerId); if (tf.pos.size) return;
+  if (!tf.moved && Date.now() - tf.t < 330) { if (tf.n === 2 && SYS.twoUndo) { const l = $("#undoLabel").textContent, off = $("#undoBtn").disabled; $("#undoBtn").click(); toast(off ? "Nothing to undo" : "↶ Undid: " + l); } else if (tf.n === 3 && SYS.threeRedo) { const off = $("#redoBtn").disabled; $("#redoBtn").click(); toast(off ? "Nothing to redo" : "↷ Redone"); } } tf.n = 0; };
+const mw = $("#mapwrap"); mw.addEventListener("pointerdown", tfStart, true); mw.addEventListener("pointerup", tfEnd, true); mw.addEventListener("pointercancel", tfEnd, true);
+mw.addEventListener("pointermove", e => { const o = tf.pos.get(e.pointerId); if (o && Math.hypot(e.clientX - o.x, e.clientY - o.y) > 14) tf.moved = true; }, true);
+sysApply();
 
 /* ---------- wiring: the House chip, the bar, and switching the stage between the room and the house ---------- */
 const renderBarRoom = renderBar; renderBar = function () {

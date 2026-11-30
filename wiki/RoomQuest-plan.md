@@ -38,3 +38,12 @@ Notes
 - Each thing remembers who placed it, which way it faces, and whether it is owned (only the owner moves it). Walls are locked; members send the admin a change request.
 - Contents live in the cloud table `household_fixtures` (run `supabase_household_fixtures.sql`).
 - Next: hallway, then shared tasks on fixtures, a "pin angle" option for corners, pins in the personal room editor, hide/show Tasks button for the sister until the Tasks UX phase.
+
+## v0.22 (Nov 30) — Phase A: tap anything, anywhere
+- In any mode, tapping a piece of furniture, a pile or a spot selects it and jumps to its mode (furniture → Room, pile → Piles, spot → Spots). In Sort/Clean, pile and spot taps still open their menu.
+- Spots and piles win over furniture; tapping the same spot again picks what's underneath.
+
+## Coming phases (agreed Nov 30)
+- **B: Systems menu** (per device): touch-and-hold / right-click menu, single-tap-on-floor menu, two-finger-tap undo, Tasks button on/off, furniture visibility. Every object gets its own tap menu. Right-click create furniture/pile/spot/task; furniture → round, add task. Look at Procreate's gesture settings for more options.
+- **C: Fridge** (Saeoola HLBCD90, pink, 17.6 W × 18.3 D × 33.9 H in, 2 doors, 3.2 cu ft, freezer 0.7 cu ft): shelved container, adjustable shelves/door bins/crisper/freezer box, food with expiry colors (blue→red, blink when past). Later: drawers and closets.
+- **D: Barcode scanner**: books first (cover, author, genre, pages→size, notes), then food and care items. "Add to Great Library" checkbox → draw 3 random cards or pick them (library_entries + library_card_assignments live in the separate Great Library Supabase project).
