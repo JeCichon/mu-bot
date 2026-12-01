@@ -47,3 +47,14 @@ Notes
 - **B: Systems menu** (per device): touch-and-hold / right-click menu, single-tap-on-floor menu, two-finger-tap undo, Tasks button on/off, furniture visibility. Every object gets its own tap menu. Right-click create furniture/pile/spot/task; furniture → round, add task. Look at Procreate's gesture settings for more options.
 - **C: Fridge** (Saeoola HLBCD90, pink, 17.6 W × 18.3 D × 33.9 H in, 2 doors, 3.2 cu ft, freezer 0.7 cu ft): shelved container, adjustable shelves/door bins/crisper/freezer box, food with expiry colors (blue→red, blink when past). Later: drawers and closets.
 - **D: Barcode scanner**: books first (cover, author, genre, pages→size, notes), then food and care items. "Add to Great Library" checkbox → draw 3 random cards or pick them (library_entries + library_card_assignments live in the separate Great Library Supabase project).
+
+## v0.23 (Nov 30) — Phase B: Systems + menus + gestures
+- ⚙ Systems dialog (per device): right-click menu, touch-and-hold menu (+ hold time), tap-empty-floor menu, two-finger-tap undo, three-finger-tap redo, calm colors (no blinking), show/hide Tasks button, reset.
+- Menu: right-click / hold on furniture, pile or spot gives that object's own menu (edit, round/rect, turn 90°, add task, add spot, duplicate, remove); on the floor: add furniture, large item, pile, spot, task.
+- Ideas not yet built: left-handed panel, confirm-before-delete, bigger undo history, grid-snap size.
+
+## Fridge measurements (Justin's estimates, Nov 30)
+- Freezer box ~7.3 in tall. Top of fridge to top shelf ~8 in. Bottom of fridge to bottom shelf ~8 in. Bottom to top shelf ~11 in. Door: top shelf is ~13 in above the bottom shelf. Photos in wiki/RoomQuest/Appliances/Fridge (4 new ones to read in Phase C).
+
+## Great Library export (idea, Option 1)
+- A Books section with an "Export for the Great Library" button: pick books, get a .sql file (INSERT into library_entries + library_card_assignments) to run in the Great Library Supabase project.
