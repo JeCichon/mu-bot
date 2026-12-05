@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>First Voyage</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600&family=EB+Garamond:ital,wght@0,400;0,500;1,400&display=swap">
+<style>
+/* VOICE  a captain's log from the Trickno lab: warm, plain, every number from a real source or labelled as model
+   IDEA   a small ship (Mr Bean's café) sailing the real 2019–2022 weather, one quarter per turn
+   PICTURE the ship on the sea: wave height is real restaurant demand, the hull grows with cash, the sail with reputation
+   COLOUR and TYPE  night sea ground, gold rule, chakra colours on the captain's sheet, Cinzel over EB Garamond
+   LAYOUT ship scene and the turn's choices first; captain's chakras and the log beside; chart and how-it-works below */
+:root{color-scheme:dark;--bg:#06040e;--ink:#ddd8c4;--dim:#8a7f68;--gold:#c9a96e;--line:rgba(201,169,110,.2);--panel:rgba(255,255,255,.03)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 'EB Garamond',Georgia,serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(14px,2.5vw,32px) max(3.5vw,12px)}
+h1{font:600 clamp(24px,3.6vw,36px)/1.05 Cinzel,serif;color:var(--gold);margin:0}
+h2{font:600 16px/1.2 Cinzel,serif;color:var(--gold);margin:0 0 8px}
+.sub{color:var(--dim);font-style:italic;margin:4px 0 0;max-width:72ch}
+.score{display:flex;flex-wrap:wrap;gap:10px 26px;margin:14px 0;padding:12px 16px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+.score div{display:flex;flex-direction:column}.score b{font:600 21px Cinzel,serif;color:var(--gold);white-space:nowrap}.score span{font-size:14px;color:var(--dim)}
+.up{color:#7fe0a0!important}.down{color:#f08a7a!important}
+.main{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}}
+.scene{border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#05030c}
+.fig{position:relative;aspect-ratio:16/10;width:100%}.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+.weather{padding:10px 14px;border-top:1px solid var(--line);font-size:16px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;padding:12px;border-top:1px solid var(--line)}
+.item{font:inherit;color:inherit;text-align:left;border:1px solid rgba(201,169,110,.35);border-radius:8px;background:rgba(201,169,110,.06);padding:10px 12px;cursor:pointer;min-height:44px;display:flex;flex-direction:column;gap:3px}
+.item:hover:not(:disabled){background:rgba(201,169,110,.16);border-color:var(--gold)}.item:disabled{opacity:.4;cursor:default}
+.item b{font:600 14px Cinzel,serif;color:var(--gold)}.item span{font-size:14px;color:var(--dim)}
+.item.special{border-color:#7fe0a0}.item.special b{color:#7fe0a0}
+button.btn{font:500 14px Cinzel,serif;min-height:44px;padding:0 14px;border-radius:4px;border:1px solid rgba(201,169,110,.4);background:rgba(201,169,110,.08);color:var(--gold);cursor:pointer}
+button.btn:hover{background:rgba(201,169,110,.18)}button.on{background:rgba(201,169,110,.28);border-color:var(--gold)}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.panel{border:1px solid var(--line);border-radius:8px;padding:12px 14px;background:var(--panel);margin-bottom:14px}
+.ch{display:grid;grid-template-columns:7.6em minmax(0,1fr) 3em;gap:2px 10px;align-items:center;font-size:15px;padding:3px 0}
+.ch .lbl{font:500 12px Cinzel,serif;color:var(--dim)}.ch .lbl i{display:block;font:italic 14px 'EB Garamond',serif;color:var(--ink)}
+.track{height:10px;border-radius:5px;background:rgba(255,255,255,.07);overflow:hidden}.track div{height:100%;border-radius:5px}
+.ch .v{text-align:right;font-variant-numeric:tabular-nums;color:var(--dim)}
+.ch .job{grid-column:2/4;font-size:13px;color:var(--dim);margin-top:-2px}
+.log{max-height:420px;overflow:auto;font-size:15px}.log div{padding:6px 0;border-bottom:1px solid var(--line)}.log b{font:600 13px Cinzel,serif;color:var(--gold)}
+.chart{position:relative;height:260px}.chart svg{position:absolute;inset:0;width:100%;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--dim);margin-top:6px}.legend span::before{content:'';display:inline-block;width:14px;height:3px;margin-right:6px;vertical-align:middle;background:var(--c)}
+.note{color:var(--dim);font-size:15px;max-width:80ch}
+.over{position:fixed;inset:0;background:rgba(5,3,12,.9);display:none;align-items:center;justify-content:center;padding:16px;z-index:9;overflow:auto}.over.show{display:flex}
+.over .box{max-width:560px;width:100%;border:1px solid var(--gold);border-radius:10px;padding:18px 20px;background:#0b0816}
+.cardlist{font-size:13px;color:var(--dim);columns:2;column-gap:16px;margin-top:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>First Voyage · a solo captain</h1>
+  <p class="sub">Mr Bean runs a small café, alone: no crew, every job his. He sails the real weather of 2019 to 2022, one quarter per turn. Each turn, pick one card from the deck to equip. The weather is real; the café is a simple model, labelled below.</p>
+  <div class="score" id="score"></div>
+  <div class="main">
+    <div>
+      <div class="scene">
+        <div class="fig" id="fig"><canvas id="cv"></canvas></div>
+        <div class="weather" id="weather"></div>
+        <div class="cards" id="cards"></div>
+      </div>
+      <div class="panel" style="margin-top:14px">
+        <h2>The sea, measured</h2>
+        <div class="chart" id="chart"></div>
+        <div class="legend"><span style="--c:#ffd27a">Bean's café sales</span><span style="--c:#8fc8ff">All US restaurants (real)</span><span style="--c:#f08a7a">McDonald's sales (real)</span><span style="--c:#8a7f68">Bean on autopilot</span></div>
+        <p class="note" style="margin:6px 0 0">Each line is sales compared with early 2019 (100 = the same). Restaurants and McDonald's are real; Bean's lines are this model sailing the real weather.</p>
+      </div>
+    </div>
+    <div>
+      <div class="panel">
+        <h2 id="capName">The captain</h2>
+        <div id="chakras"></div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">
+          <button class="btn on" id="capBean">Mr Bean</button>
+          <button class="btn" id="capRand">Random captain</button>
+          <button class="btn" id="restart">Restart voyage</button>
+        </div>
+        <div id="capCards"></div>
+      </div>
+      <div class="panel"><h2>Captain's log</h2><div class="log" id="log"></div></div>
+    </div>
+  </div>
+  <details style="margin-top:16px">
+    <summary style="font:600 15px Cinzel,serif;color:var(--gold);cursor:pointer;min-height:44px;display:flex;align-items:center">How the voyage works</summary>
+    <p class="note"><b>Real weather.</b> Demand is US restaurant sales each quarter (Census, via FRED), compared with early 2019 and adjusted for inflation. When customers stay home, a small dine-in café is hit half again as hard as the whole industry, which includes drive-throughs and delivery giants (a WEDGED assumption). Costs rise with the consumer price index. Loans cost the federal funds rate plus 4%. The relief loan card appears only in the quarters when the real Paycheck Protection Program was open; like the real one, it is forgiven if the owner keeps paying himself.</p>
+    <p class="note"><b>The café model (simplified, WEDGED).</b> Full demand is about $60,000 of sales a quarter at $10 a sale. Rent is $14,000 a quarter, ingredients start at 30% of sales, and Bean pays himself $15,000 a quarter. Raising prices loses a few customers but keeps up with inflation. The ship sinks if borrowing passes $70,000.</p>
+    <p class="note"><b>Chakras run the ship.</b> A solo captain does every job himself, so each chakra from his twelve cards sets how well one job gets done. They are worked out exactly as the Character Creator does (I AM = R of card 2, I FEEL = R+G of card 3 …) and shown as a share of the most each could be.</p>
+    <p class="note"><b>The level-up.</b> “What a buyer would pay” is a year of profit times a multiple, plus cash, minus debt. The multiple shrinks when interest rates rise and grows with profit growth: the same pull rates have on real stock prices. This is the stock-price idea in miniature.</p>
+    <p class="note"><b>Autopilot.</b> The same captain with the same luck, holding course every quarter. Beating it means your choices mattered.</p>
+  </details>
+</div>
+<div class="over" id="over"><div class="box" id="overBox"></div></div>
+
+<script>
+{
+// a fair Fisher–Yates shuffle (sorting by a random comparison is biased and barely moves cards)
+function shuffle(a,r=Math.random){a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+const W8=[{"ym": "2019-01", "rs": 1.0, "cpi": 1.0, "fed": 2.4, "ppp": false}, {"ym": "2019-04", "rs": 1.0248, "cpi": 1.0073, "fed": 2.4, "ppp": false}, {"ym": "2019-07", "rs": 1.0517, "cpi": 1.0107, "fed": 2.19, "ppp": false}, {"ym": "2019-10", "rs": 1.0681, "cpi": 1.0178, "fed": 1.64, "ppp": false}, {"ym": "2020-01", "rs": 0.9865, "cpi": 1.0214, "fed": 1.26, "ppp": false}, {"ym": "2020-04", "rs": 0.6648, "cpi": 1.0115, "fed": 0.06, "ppp": true}, {"ym": "2020-07", "rs": 0.909, "cpi": 1.023, "fed": 0.09, "ppp": true}, {"ym": "2020-10", "rs": 0.8908, "cpi": 1.0304, "fed": 0.09, "ppp": false}, {"ym": "2021-01", "rs": 0.9477, "cpi": 1.0409, "fed": 0.08, "ppp": true}, {"ym": "2021-04", "rs": 1.0997, "cpi": 1.0598, "fed": 0.07, "ppp": true}, {"ym": "2021-07", "rs": 1.164, "cpi": 1.0767, "fed": 0.09, "ppp": false}, {"ym": "2021-10", "rs": 1.1672, "cpi": 1.1002, "fed": 0.08, "ppp": false}, {"ym": "2022-01", "rs": 1.1821, "cpi": 1.1244, "fed": 0.12, "ppp": false}, {"ym": "2022-04", "rs": 1.2711, "cpi": 1.1508, "fed": 0.77, "ppp": false}, {"ym": "2022-07", "rs": 1.2882, "cpi": 1.166, "fed": 2.19, "ppp": false}, {"ym": "2022-10", "rs": 1.2929, "cpi": 1.1782, "fed": 3.65, "ppp": false}], MCD=[1.0, 1.0778, 1.0959, 1.0794, 0.9513, 0.759, 1.0933, 1.0723, 1.0341, 1.1881, 1.2514, 1.2126, 1.1433, 1.1539, 1.1849, 1.1959], CARDS=[{"n": "The Fool", "r": 255, "g": 255, "b": 55, "w": ["Spontaneity", "Openness", "Exploration", "Freedom", "Authenticity", "Possibility", "Instinct", "Interconnectedness"]}, {"n": "The Magus", "r": 255, "g": 255, "b": 0, "w": ["Mastery", "Enthusiasm", "Manifestation", "Desire", "Persuasion", "Synchronicities", "Unity", "Divine Will"]}, {"n": "The Priestess", "r": 42, "g": 42, "b": 255, "w": ["Patience", "Affection", "Guidance", "Heart", "Healing", "Intuition", "Work Ethic", "Inner Voice"]}, {"n": "The Empress", "r": 0, "g": 170, "b": 0, "w": ["Abundance", "Compassion", "Nurturing", "Unconditional", "Harmony", "Beauty", "Medicine", "Holistic"]}, {"n": "The Emperor", "r": 255, "g": 0, "b": 0, "w": ["Authority", "Assertiveness", "Leadership", "Protection", "Directness", "Strategy", "Order in Chaos", "Self-Expression"]}, {"n": "The Hierophant", "r": 255, "g": 102, "b": 0, "w": ["Tradition", "Authority", "Guidance", "Wisdom", "Teachings", "Insight", "Connection", "Spiritual Guidance"]}, {"n": "The Lovers", "r": 255, "g": 138, "b": 13, "w": ["Connection", "Passion", "Choice", "Harmony", "Communication", "Intuition", "Union", "Balance"]}, {"n": "The Chariot", "r": 255, "g": 193, "b": 3, "w": ["Willpower", "Determination", "Control", "Courage", "Expression", "Focus", "Authority", "Victory"]}, {"n": "The Adjustment", "r": 0, "g": 170, "b": 68, "w": ["Justice", "Balance", "Fairness", "Compassion", "Truth", "Insight", "Harmony", "Law"]}, {"n": "The Hermit", "r": 85, "g": 212, "b": 0, "w": ["Wisdom", "Reflection", "Introspection", "Guidance", "Silence", "Enlightenment", "Solitude", "Disillusionment"]}, {"n": "Fortune", "r": 178, "g": 0, "b": 109, "w": ["Opportunity", "Destiny", "Abundance", "Gratitude", "Expression", "Vision", "Fulfillment", "Wealth"]}, {"n": "Lust", "r": 182, "g": 234, "b": 0, "w": ["Desire", "Passion", "Power", "Relations", "Seduction", "Opportunity", "Liberation", "Energy"]}, {"n": "The Hanged Man", "r": 0, "g": 102, "b": 255, "w": ["Surrender", "Perspective", "Redemption", "Acceptance", "Perspective", "Devotion", "Sacrifice", "Solution"]}, {"n": "Death", "r": 0, "g": 136, "b": 131, "w": ["Transformation", "Release", "Renewal", "Rebirth", "Transition", "Liberation", "Transcendence", "Art"]}, {"n": "Art", "r": 42, "g": 42, "b": 255, "w": ["Creativity", "Inspiration", "Expression", "Balance", "Manifestation", "Harmony", "Transformation", "Measurement"]}, {"n": "The Devil", "r": 145, "g": 0, "b": 178, "w": ["Temptation", "Desire", "Attachment", "Fear", "Manipulation", "Awareness", "Materialism", "Darkness"]}, {"n": "The Tower", "r": 255, "g": 0, "b": 0, "w": ["Destruction", "Revelation", "Liberation", "Change", "Awakening", "Transformation", "Realization", "Productivity"]}, {"n": "The Star", "r": 178, "g": 0, "b": 109, "w": ["Hope", "Inspiration", "Aspiration", "Faith", "Expression", "Introspection", "Illumination", "Progress"]}, {"n": "The Moon", "r": 206, "g": 0, "b": 82, "w": ["Intuition", "Imagination", "Emotion", "Reflection", "Mystery", "Psychic Awareness", "Shadow", "Knowledge"]}, {"n": "The Sun", "r": 255, "g": 138, "b": 13, "w": ["Joy", "Vitality", "Confidence", "Love", "Acceptance", "Light", "Success", "Consciousness"]}, {"n": "The Aeon", "r": 255, "g": 69, "b": 69, "w": ["Awakening", "Transformation", "Renewal", "Evolution", "Communication", "Introspection", "Empowerment", "Power"]}, {"n": "The Universe", "r": 145, "g": 0, "b": 178, "w": ["Completion", "Wholeness", "Integration", "Unity", "Manifestation", "Understanding", "Oneness", "Karma"]}, {"n": "Ace of Wands", "r": 255, "g": 255, "b": 255, "w": ["Courage", "Passion", "Determination", "Ambition", "Communication", "Vision", "Inspiration", "Manifestation"]}, {"n": "Dominion of Wands", "r": 0, "g": 148, "b": 214, "w": ["Courage", "Passion", "Determination", "Ambition", "Communication", "Vision", "Inspiration", "Manifestation"]}, {"n": "Virtue of Wands", "r": 206, "g": 0, "b": 82, "w": ["Courage", "Passion", "Determination", "Ambition", "Communication", "Vision", "Inspiration", "Manifestation"]}, {"n": "Completion of Wands", "r": 142, "g": 0, "b": 100, "w": ["Courage", "Passion", "Determination", "Ambition", "Communication", "Vision", "Inspiration", "Manifestation"]}, {"n": "Strife of Wands", "r": 255, "g": 138, "b": 13, "w": ["Courage", "Passion", "Determination", "Ambition", "Communication", "Vision", "Inspiration", "Manifestation"]}, {"n": "Victory of Wands", "r": 255, "g": 168, "b": 168, "w": ["Courage", "Passion", "Determination", "Ambition", "Communication", "Vision", "Inspiration", "Manifestation"]}, {"n": "Valour of Wands", "r": 255, "g": 193, "b": 3, "w": ["Courage", "Passion", "Determination", "Ambition", "Communication", "Vision", "Inspiration", "Manifestation"]}, {"n": "Swiftness of Wands", "r": 178, "g": 0, "b": 109, "w": ["Courage", "Passion", "Determination", "Ambition", "Communication", "Vision", "Inspiration", "Manifestation"]}, {"n": "Strength of Wands", "r": 145, "g": 0, "b": 178, "w": ["Courage", "Passion", "Determination", "Ambition", "Communication", "Vision", "Inspiration", "Manifestation"]}, {"n": "Oppression of Wands", "r": 255, "g": 255, "b": 0, "w": ["Courage", "Passion", "Determination", "Ambition", "Communication", "Vision", "Inspiration", "Manifestation"]}, {"n": "Prince of Wands", "r": 243, "g": 111, "b": 12, "w": ["Courage", "Passion", "Determination", "Ambition", "Communication", "Vision", "Inspiration", "Manifestation"]}, {"n": "Princess of Wands", "r": 170, "g": 106, "b": 0, "w": ["Courage", "Passion", "Determination", "Ambition", "Communication", "Vision", "Inspiration", "Manifestation"]}, {"n": "Queen of Wands", "r": 128, "g": 51, "b": 128, "w": ["Courage", "Passion", "Determination", "Ambition", "Communication", "Vision", "Inspiration", "Manifestation"]}, {"n": "Knight of Wands", "r": 244, "g": 31, "b": 33, "w": ["Courage", "Passion", "Determination", "Ambition", "Communication", "Vision", "Inspiration", "Manifestation"]}, {"n": "Ace of Cups", "r": 250, "g": 250, "b": 250, "w": ["Trust", "Creativity", "Empathy", "Compassion", "Emotion", "Intuition", "Connection", "Enlightenment"]}, {"n": "Love of Cups", "r": 174, "g": 177, "b": 178, "w": ["Trust", "Creativity", "Empathy", "Compassion", "Emotion", "Intuition", "Connection", "Enlightenment"]}, {"n": "Abundance of Cups", "r": 0, "g": 0, "b": 0, "w": ["Trust", "Creativity", "Empathy", "Compassion", "Emotion", "Intuition", "Connection", "Enlightenment"]}, {"n": "Luxury of Cups", "r": 42, "g": 42, "b": 255, "w": ["Trust", "Creativity", "Empathy", "Compassion", "Emotion", "Intuition", "Connection", "Enlightenment"]}, {"n": "Disappointment of Cups", "r": 255, "g": 39, "b": 0, "w": ["Trust", "Creativity", "Empathy", "Compassion", "Emotion", "Intuition", "Connection", "Enlightenment"]}, {"n": "Pleasure of Cups", "r": 251, "g": 180, "b": 2, "w": ["Trust", "Creativity", "Empathy", "Compassion", "Emotion", "Intuition", "Connection", "Enlightenment"]}, {"n": "Debauch of Cups", "r": 0, "g": 170, "b": 0, "w": ["Trust", "Creativity", "Empathy", "Compassion", "Emotion", "Intuition", "Connection", "Enlightenment"]}, {"n": "Indolence of Cups", "r": 255, "g": 138, "b": 13, "w": ["Trust", "Creativity", "Empathy", "Compassion", "Emotion", "Intuition", "Connection", "Enlightenment"]}, {"n": "Happiness of Cups", "r": 178, "g": 0, "b": 109, "w": ["Trust", "Creativity", "Empathy", "Compassion", "Emotion", "Intuition", "Connection", "Enlightenment"]}, {"n": "Satiety of Cups", "r": 100, "g": 79, "b": 14, "w": ["Trust", "Creativity", "Empathy", "Compassion", "Emotion", "Intuition", "Connection", "Enlightenment"]}, {"n": "Prince of Cups", "r": 117, "g": 112, "b": 139, "w": ["Trust", "Creativity", "Empathy", "Compassion", "Emotion", "Intuition", "Connection", "Enlightenment"]}, {"n": "Princess of Cups", "r": 117, "g": 112, "b": 139, "w": ["Trust", "Creativity", "Empathy", "Compassion", "Emotion", "Intuition", "Connection", "Enlightenment"]}, {"n": "Queen of Cups", "r": 1, "g": 52, "b": 255, "w": ["Trust", "Creativity", "Empathy", "Compassion", "Emotion", "Intuition", "Connection", "Enlightenment"]}, {"n": "Knight of Cups", "r": 117, "g": 32, "b": 161, "w": ["Trust", "Creativity", "Empathy", "Compassion", "Emotion", "Intuition", "Connection", "Enlightenment"]}, {"n": "Ace of Swords", "r": 242, "g": 242, "b": 242, "w": ["Grounding", "Clarity", "Focus", "Balance", "Analysis", "Insight", "Wisdom", "Liberation"]}, {"n": "Peace of Swords", "r": 146, "g": 161, "b": 188, "w": ["Grounding", "Clarity", "Focus", "Balance", "Analysis", "Insight", "Wisdom", "Liberation"]}, {"n": "Sorrow of Swords", "r": 117, "g": 66, "b": 0, "w": ["Grounding", "Clarity", "Focus", "Balance", "Analysis", "Insight", "Wisdom", "Liberation"]}, {"n": "Truce of Swords", "r": 84, "g": 11, "b": 85, "w": ["Grounding", "Clarity", "Focus", "Balance", "Analysis", "Insight", "Wisdom", "Liberation"]}, {"n": "Defeat of Swords", "r": 255, "g": 111, "b": 99, "w": ["Grounding", "Clarity", "Focus", "Balance", "Analysis", "Insight", "Wisdom", "Liberation"]}, {"n": "Science of Swords", "r": 255, "g": 95, "b": 93, "w": ["Grounding", "Clarity", "Focus", "Balance", "Analysis", "Insight", "Wisdom", "Liberation"]}, {"n": "Futility of Swords", "r": 231, "g": 221, "b": 23, "w": ["Grounding", "Clarity", "Focus", "Balance", "Analysis", "Insight", "Wisdom", "Liberation"]}, {"n": "Interference of Swords", "r": 133, "g": 27, "b": 28, "w": ["Grounding", "Clarity", "Focus", "Balance", "Analysis", "Insight", "Wisdom", "Liberation"]}, {"n": "Cruelty of Swords", "r": 51, "g": 0, "b": 68, "w": ["Grounding", "Clarity", "Focus", "Balance", "Analysis", "Insight", "Wisdom", "Liberation"]}, {"n": "Ruin of Swords", "r": 65, "g": 60, "b": 5, "w": ["Grounding", "Clarity", "Focus", "Balance", "Analysis", "Insight", "Wisdom", "Liberation"]}, {"n": "Prince of Swords", "r": 243, "g": 238, "b": 12, "w": ["Grounding", "Clarity", "Focus", "Balance", "Analysis", "Insight", "Wisdom", "Liberation"]}, {"n": "Princess of Swords", "r": 170, "g": 234, "b": 0, "w": ["Grounding", "Clarity", "Focus", "Balance", "Analysis", "Insight", "Wisdom", "Liberation"]}, {"n": "Queen of Swords", "r": 128, "g": 179, "b": 128, "w": ["Grounding", "Clarity", "Focus", "Balance", "Analysis", "Insight", "Wisdom", "Liberation"]}, {"n": "Knight of Swords", "r": 244, "g": 158, "b": 33, "w": ["Grounding", "Clarity", "Focus", "Balance", "Analysis", "Insight", "Wisdom", "Liberation"]}, {"n": "Ace of Disks", "r": 255, "g": 246, "b": 205, "w": ["Stability", "Vitality", "Nourishment", "Health", "Expression", "Awareness", "Connection", "Wholeness"]}, {"n": "Change of Disks", "r": 166, "g": 153, "b": 142, "w": ["Stability", "Vitality", "Nourishment", "Health", "Expression", "Awareness", "Connection", "Wholeness"]}, {"n": "Works of Disks", "r": 202, "g": 184, "b": 184, "w": ["Stability", "Vitality", "Nourishment", "Health", "Expression", "Awareness", "Connection", "Wholeness"]}, {"n": "Power of Disks", "r": 67, "g": 136, "b": 146, "w": ["Stability", "Vitality", "Nourishment", "Health", "Expression", "Awareness", "Connection", "Wholeness"]}, {"n": "Worry of Disks", "r": 132, "g": 56, "b": 56, "w": ["Stability", "Vitality", "Nourishment", "Health", "Expression", "Awareness", "Connection", "Wholeness"]}, {"n": "Success of Disks", "r": 163, "g": 121, "b": 15, "w": ["Stability", "Vitality", "Nourishment", "Health", "Expression", "Awareness", "Connection", "Wholeness"]}, {"n": "Failure of Disks", "r": 158, "g": 163, "b": 15, "w": ["Stability", "Vitality", "Nourishment", "Health", "Expression", "Awareness", "Connection", "Wholeness"]}, {"n": "Prudence of Disks", "r": 174, "g": 145, "b": 98, "w": ["Stability", "Vitality", "Nourishment", "Health", "Expression", "Awareness", "Connection", "Wholeness"]}, {"n": "Gain of Disks", "r": 67, "g": 146, "b": 130, "w": ["Stability", "Vitality", "Nourishment", "Health", "Expression", "Awareness", "Connection", "Wholeness"]}, {"n": "Wealth of Disks", "r": 57, "g": 57, "b": 13, "w": ["Stability", "Vitality", "Nourishment", "Health", "Expression", "Awareness", "Connection", "Wholeness"]}, {"n": "Prince of Disks", "r": 116, "g": 238, "b": 12, "w": ["Stability", "Vitality", "Nourishment", "Health", "Expression", "Awareness", "Connection", "Wholeness"]}, {"n": "Princess of Disks", "r": 43, "g": 234, "b": 0, "w": ["Stability", "Vitality", "Nourishment", "Health", "Expression", "Awareness", "Connection", "Wholeness"]}, {"n": "Queen of Disks", "r": 0, "g": 179, "b": 128, "w": ["Stability", "Vitality", "Nourishment", "Health", "Expression", "Awareness", "Connection", "Wholeness"]}, {"n": "Knight of Disks", "r": 116, "g": 158, "b": 33, "w": ["Stability", "Vitality", "Nourishment", "Health", "Expression", "Awareness", "Connection", "Wholeness"]}];
+const Q=W8.length;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const money=v=>(v<0?'−':'')+'$'+Math.abs(Math.round(v)).toLocaleString('en-US');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// ── chakras: same formulas as the Character Creator ──
+const CHK=[
+ {k:'iam',n:'Root',a:'I AM',slot:1,ch:'r',max:255,col:'#e0403a',job:'Security: trusts the voyage; good luck outweighs bad'},
+ {k:'ifeel',n:'Sacral',a:'I FEEL',slot:2,ch:'rg',max:510,col:'#ee8a2a',job:'Craft: the food gets better, reputation grows'},
+ {k:'iact',n:'Solar',a:'I ACT',slot:4,ch:'rg',max:510,col:'#e8c832',job:'Action: how many customers he can serve alone'},
+ {k:'ilove',n:'Heart',a:'I LOVE',slot:5,ch:'g',max:255,col:'#4cbf6a',job:'Loyalty: customers stay through storms'},
+ {k:'ispeak',n:'Throat',a:'I SPEAK',slot:7,ch:'b',max:255,col:'#4aa8e0',job:'Voice: how far marketing carries'},
+ {k:'isee',n:'Third eye',a:'I SEE',slot:8,ch:'rb',max:510,col:'#6a6ae8',job:'Foresight: how clearly he sees next quarter'},
+ {k:'iknow',n:'Crown',a:'I KNOW',slot:10,ch:'rb',max:510,col:'#a865e0',job:'Learning: wastes less as he goes'},
+ {k:'iunder',n:'Causal',a:'I UNDERSTAND',slot:11,ch:'rgb',max:765,col:'#e8e0f0',job:'Meaning: how often fortunate accidents happen'}];
+const BEAN={name:'Mr Bean',words:['Trust','Passion','Abundance','Freedom','Emotion','Intuition','Connection','Energy'],raw:[250,179,178,255,161,255,188,416],
+ cards:['Princess of Wands','Ace of Cups','Queen of Wands','Success of Disks','Fortune','The Fool','The Empress','Knight of Cups','Disappointment of Cups','Queen of Disks','Worry of Disks','Lust']};
+function mkCaptain(c){return {...c,v:c.raw.map((x,i)=>clamp(x/CHK[i].max,0,1))}}
+function randomCaptain(){
+  const deck=shuffle(CARDS).slice(0,12);
+  const raw=CHK.map(c=>c.ch.split('').reduce((t,x)=>t+deck[c.slot][x],0));
+  const words=CHK.map((c,i)=>deck[c.slot].w[i]);
+  return mkCaptain({name:'A random captain',words,raw,cards:deck.map(c=>c.n)});
+}
+// ── seeded luck so the autopilot faces the same fortune ──
+function rng(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+// ── the deck ──
+const ITEMS={
+ hold:{t:'Hold course',d:'Change nothing this quarter.'},
+ market:{t:'Speed shoes · Marketing',d:'Pay $4,000. Reputation rises; Voice decides how much.'},
+ expand:{t:'Bigger kitchen',d:'Pay $15,000. Serve 25% more; rent +$3,000 a quarter.'},
+ train:{t:'Sharpen skills',d:'Pay $3,000. Ingredients waste less; Learning helps.'},
+ armor:{t:'Armor · Rainy-day pay cut',d:'Bean pays himself $5,000 less for 4 quarters. Cash builds.'},
+ price:{t:'Raise prices 6%',d:'Keeps up with inflation; a few customers leave. Loyalty softens it.'},
+ loan:{t:'Bank loan $20,000',d:'Cash now. Interest = real rate + 4%, every quarter.'},
+ takeout:{t:'Takeout window',d:'Pay $5,000. When dining-in collapses, takeout holds more customers.'},
+ repay:{t:'Pay down debt',d:'Use spare cash to repay the bank.'},
+ relief:{t:'Relief loan (PPP) $15,000',d:'Real 2020 program. Forgiven if Bean keeps his full pay.',special:true}};
+function deckFor(q,s,r){
+  let pool=['market','expand','train','armor','price','loan'];
+  if(W8[q].ym>='2020-01'&&!s.takeout)pool.push('takeout');
+  if(s.debt>0&&s.cash>8000)pool.push('repay');
+  pool=shuffle(pool,r).slice(0,3);
+  const out=['hold',...pool];
+  if(W8[q].ppp&&!s.relief)out.push('relief');
+  return out;
+}
+// ── one quarter of the café ──
+function fresh(){return{cash:20000,debt:0,rep:1,cap:1,rent:14000,ing:0.30,pay:15000,cutTill:-1,price:1,takeout:false,relief:null,sunk:false,profits:[],sales:[],value:[]}}
+function quarter(s,q,choice,cap,luck,log){
+  const w=W8[q],cpi=w.cpi,rate=w.fed/100,V=cap.v;
+  const ind=w.rs/cpi,real=ind<1?1+1.5*(ind-1):ind;   // a small dine-in café swings harder than the whole industry when customers stay home
+  const note=[];
+  // the captain's choice
+  switch(choice){
+    case 'market':s.cash-=4000;s.rep+=0.06*(0.5+V[4]);break;
+    case 'expand':s.cash-=15000;s.cap+=0.25;s.rent+=3000;break;
+    case 'train':s.cash-=3000;s.ing=Math.max(0.2,s.ing-0.02*(0.5+V[6]));break;
+    case 'armor':s.cutTill=q+3;break;
+    case 'price':s.price*=1.06;s.rep-=0.03*(1.2-V[3]);break;
+    case 'loan':s.cash+=20000;s.debt+=20000;break;
+    case 'takeout':s.cash-=5000;s.takeout=true;break;
+    case 'repay':{const p=Math.min(s.debt,s.cash-5000);s.cash-=p;s.debt-=p;break}
+    case 'relief':s.cash+=15000;s.relief={amt:15000,q,kept:true};break;
+  }
+  const pay=q<=s.cutTill?10000:15000;
+  if(s.relief&&q<=s.relief.q+1&&pay<15000)s.relief.kept=false;
+  // customers: real demand × reputation × price, limited by what one person can serve
+  let units=6000*real*s.rep*Math.pow(s.price/cpi,-1.2);   // a menu that falls behind inflation looks cheap
+  if(s.takeout&&real<0.92){units*=1.35;note.push('the takeout window kept customers coming')}
+  const capUnits=6000*(0.8+0.4*V[2])*s.cap;
+  if(units>capUnits){units=capUnits;note.push('turned customers away: one person can only do so much')}
+  const sales=units*10*s.price;                     // menu prices stay put unless Bean raises them; costs rise with CPI
+  const ingredients=units*10*s.ing*cpi;
+  const interest=s.debt*(rate+0.04)/4;
+  const profit=sales-ingredients-s.rent-pay-interest;
+  s.cash+=profit;
+  // craft, loyalty, learning
+  s.rep+=0.01*V[1];
+  if(real<0.9){s.rep-=0.06*(1-V[3]);}
+  s.ing=Math.max(0.2,s.ing-0.002*V[6]);
+  // Bean's luck
+  if(luck[0]<0.12+0.2*V[7]){
+    if(luck[1]<0.45+0.3*V[0]){s.rep+=0.05;note.push('a happy accident: a new dish everyone talks about')}
+    else{s.cash-=2500;note.push('a mishap in the kitchen cost $2,500')}
+  }
+  s.rep=clamp(s.rep,0.6,1.6);
+  // relief forgiveness, two quarters after it arrives
+  if(s.relief&&q===s.relief.q+2){if(s.relief.kept){note.push('the relief loan was forgiven')}else{s.debt+=s.relief.amt;note.push('pay was cut, so the relief loan became a real loan')}s.relief.amt=0}
+  // stay afloat
+  if(s.cash<0){const need=-s.cash+2000;s.debt+=need;s.cash=2000;note.push(`borrowed ${money(need)} to stay afloat`)}
+  if(s.debt>70000){s.sunk=true;note.push('the debt is too heavy: the ship goes down')}
+  s.profits.push(profit);s.sales.push(sales);
+  // the level-up: what a buyer would pay
+  const n=s.profits.length,last=s.profits.slice(-4),annual=last.reduce((a,b)=>a+b,0)*4/last.length;
+  let growth=0;if(n>=8){const prev=s.profits.slice(-8,-4).reduce((a,b)=>a+b,0);if(prev>0)growth=annual/prev-1}
+  const mult=10/(1+8*rate)*clamp(1+growth,0.6,1.6);
+  const value=Math.max(0,annual*mult)+s.cash-s.debt;s.value.push(value);
+  if(log)log.push({q,choice,sales,profit,cash:s.cash,debt:s.debt,value,note,pay,mult});
+  return s;
+}
+// ── game state ──
+let cap=mkCaptain(BEAN),seed,luck,drawR,S,LOG,AUTO,q,choices;
+function start(){
+  seed=(Math.random()*1e9)|0;const r=rng(seed);luck=W8.map(()=>[r(),r()]);drawR=rng(seed^0x5bd1e995);
+  S=fresh();LOG=[];q=0;choices=[];
+  AUTO=fresh();for(let i=0;i<Q&&!AUTO.sunk;i++)quarter(AUTO,i,'hold',cap,luck[i],null);
+  document.getElementById('over').classList.remove('show');
+  render();
+}
+function play(choice){
+  if(q>=Q||S.sunk)return;
+  quarter(S,q,choice,cap,luck[q],LOG);choices.push(choice);q++;
+  render();
+  if(q>=Q||S.sunk)setTimeout(finale,700);
+}
+// ── views ──
+const lab=ym=>{const[y,m]=ym.split('-');return 'Q'+Math.ceil(+m/3)+' '+y};
+function render(){
+  const cur=W8[Math.min(q,Q-1)],last=LOG[LOG.length-1];
+  const val=S.value.length?S.value[S.value.length-1]:S.cash;
+  document.getElementById('score').innerHTML=`
+   <div><span>Quarter</span><b>${Math.min(q+1,Q)} / ${Q} · ${lab(cur.ym)}</b></div>
+   <div><span>Cash</span><b>${money(S.cash)}</b></div><div><span>Debt</span><b class="${S.debt>40000?'down':''}">${money(S.debt)}</b></div>
+   <div><span>Reputation</span><b>${S.rep.toFixed(2)}×</b></div>
+   <div><span>What a buyer would pay</span><b>${money(val)}</b></div>
+   <div><span>Interest rate</span><b>${cur.fed.toFixed(2)}%</b></div>`;
+  // forecast: clearer with more Foresight
+  const blur=(1-cap.v[5])*0.3,ind=cur.rs/cur.cpi,real=ind<1?1+1.5*(ind-1):ind,lo=real*(1-blur),hi=real*(1+blur);
+  const word=x=>x<0.6?'a violent storm':x<0.85?'rough seas':x<0.97?'choppy water':x<1.06?'fair winds':'strong tailwinds';
+  document.getElementById('weather').innerHTML=q>=Q?'<i>The voyage is over.</i>':
+   `<b style="font-family:Cinzel,serif;color:var(--gold)">Forecast for ${lab(cur.ym)}</b> · Bean squints at the horizon and sees anywhere from <b>${word(lo)}</b> to <b>${word(hi)}</b> (customers ${Math.round(lo*100)}–${Math.round(hi*100)}% of early 2019). Prices are up ${((cur.cpi-1)*100).toFixed(1)}% since then.`+
+   (last?`<div style="margin-top:4px;color:var(--dim)">Last quarter: sales ${money(last.sales)}, profit <span class="${last.profit>=0?'up':'down'}">${money(last.profit)}</span>.</div>`:'');
+  const opts=q<Q&&!S.sunk?deckFor(q,S,drawR):[];
+  document.getElementById('cards').innerHTML=opts.map(k=>`<button class="item${ITEMS[k].special?' special':''}" data-k="${k}"><b>${ITEMS[k].t}</b><span>${ITEMS[k].d}</span></button>`).join('');
+  document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>play(b.dataset.k));
+  document.getElementById('capName').textContent=cap.name+' · chakras';
+  document.getElementById('chakras').innerHTML=CHK.map((c,i)=>`<div class="ch"><div class="lbl">${c.n}<i>${c.a} ${esc(cap.words[i])}</i></div>
+    <div class="track"><div style="width:${(cap.v[i]*100).toFixed(0)}%;background:${c.col}"></div></div><div class="v">${(cap.v[i]*100).toFixed(0)}</div><div class="job">${c.job}</div></div>`).join('');
+  document.getElementById('capCards').innerHTML=`<div class="cardlist">${cap.cards.map((n,i)=>`<div>C${i+1} ${esc(n)}</div>`).join('')}</div>`;
+  document.getElementById('log').innerHTML=LOG.slice().reverse().map(e=>`<div><b>${lab(W8[e.q].ym)} · ${esc(ITEMS[e.choice].t)}</b><br>Sales ${money(e.sales)} · profit <span class="${e.profit>=0?'up':'down'}">${money(e.profit)}</span> · cash ${money(e.cash)}${e.debt?` · debt ${money(e.debt)}`:''}${e.note.length?`<br><i>${esc(e.note.join('; '))}.</i>`:''}</div>`).join('')||'<i style="color:var(--dim)">No entries yet. Choose a card to set sail.</i>';
+  chart();
+}
+function chart(){
+  const el=document.getElementById('chart'),Wd=el.clientWidth,H=el.clientHeight,p={l:36,r:10,t:10,b:24};
+  const X=i=>p.l+i/(Q-1)*(Wd-p.l-p.r),Y=v=>p.t+(1-(v-20)/140)*(H-p.t-p.b);
+  const base=6000*10*(0.8+0.4*cap.v[2]);
+  const line=(arr,c,w,dash)=>arr.length?`<polyline points="${arr.map((v,i)=>`${X(i).toFixed(1)},${Y(clamp(v,20,160)).toFixed(1)}`).join(' ')}" fill="none" stroke="${c}" stroke-width="${w}" ${dash?'stroke-dasharray="4 4"':''}/>`:'';
+  // only the past is drawn: no peeking at the weather ahead
+  const seen=q,rs=W8.slice(0,seen).map(w=>w.rs*100),mc=MCD.slice(0,seen).map(v=>v*100),me=S.sales.map(v=>v/S.sales[0]*100),au=AUTO.sales.map(v=>v/AUTO.sales[0]*100);
+  let g='';[40,60,80,100,120,140].forEach(v=>{g+=`<line x1="${p.l}" x2="${Wd-p.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="${v===100?'rgba(221,216,196,.35)':'rgba(201,169,110,.12)'}"/><text x="${p.l-6}" y="${Y(v)+4}" fill="#8a7f68" font-size="11" text-anchor="end">${v}</text>`});
+  W8.forEach((w,i)=>{if(w.ym.endsWith('-01')&&(Wd>480||i%8===0))g+=`<text x="${X(i)}" y="${H-6}" fill="#8a7f68" font-size="11" text-anchor="middle">${w.ym.slice(0,4)}</text>`});
+  g+=`<line x1="${X(Math.min(q,Q-1))}" x2="${X(Math.min(q,Q-1))}" y1="${p.t}" y2="${H-p.b}" stroke="rgba(201,169,110,.4)" stroke-dasharray="2 3"/>`;
+  el.innerHTML=`<svg viewBox="0 0 ${Wd} ${H}">${g}${line(rs,'#8fc8ff',1.6)}${line(mc,'#f08a7a',1.6)}${q>=Q||S.sunk?line(au,'#8a7f68',1.4,true):''}${line(me,'#ffd27a',2.6)}</svg>`;
+}
+const ro=new ResizeObserver(()=>{size();chart()});
+// ── the ship ──
+const cv=document.getElementById('cv'),fig=document.getElementById('fig'),ctx=cv.getContext('2d');let Wc=0,Hc=0;
+function size(){const d=Math.min(2,devicePixelRatio||1);Wc=fig.clientWidth;Hc=fig.clientHeight;cv.width=Wc*d;cv.height=Hc*d;ctx.setTransform(d,0,0,d,0,0)}
+const reduce=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+function drawShip(now){
+  const t=reduce()?0:now/1000,cur=W8[Math.min(q,Q-1)],ind=cur.rs/cur.cpi,real=ind<1?1+1.5*(ind-1):ind;
+  const storm=clamp((1.05-real)/0.55,0,1);           // 0 calm … 1 April 2020
+  const sky=ctx.createLinearGradient(0,0,0,Hc);sky.addColorStop(0,`rgb(${12+20*(1-storm)},${14+30*(1-storm)},${40+40*(1-storm)})`);sky.addColorStop(1,'#05030c');
+  ctx.fillStyle=sky;ctx.fillRect(0,0,Wc,Hc);
+  // rain in storms
+  if(storm>0.3){ctx.strokeStyle=`rgba(180,190,220,${0.25*storm})`;ctx.lineWidth=1;for(let i=0;i<60*storm;i++){const x=(i*97+t*300)%Wc,y=(i*53+t*500)%Hc;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-6,y+14);ctx.stroke()}}
+  const amp=Hc*(0.02+0.09*storm),sea=Hc*0.66;
+  const waveY=x=>sea+Math.sin(x/Wc*9+t*1.6)*amp+Math.sin(x/Wc*23-t*2.3)*amp*0.35;
+  // ship: hull length = capacity, hull plating = cash, sail = reputation, anchor chain = debt
+  const cx=Wc*0.5,cy=waveY(cx)-4,slope=(waveY(cx+30)-waveY(cx-30))/60;
+  ctx.save();ctx.translate(cx,cy);ctx.rotate(Math.atan(slope)*0.9);
+  const L=Wc*0.16*Math.sqrt(S.cap),hh=Hc*0.07;
+  const sailH=Hc*0.26*clamp(S.rep,0.6,1.6)/1.1;
+  ctx.fillStyle='#d8cfb8';ctx.fillRect(-2,-hh-sailH*1.15,4,sailH*1.15);
+  ctx.beginPath();ctx.moveTo(4,-hh-sailH*1.1);ctx.quadraticCurveTo(L*0.55,-hh-sailH*0.6,4,-hh-sailH*0.08);ctx.closePath();
+  ctx.fillStyle=`rgba(${232},${214},${170},${S.sunk?0.3:0.92})`;ctx.fill();
+  ctx.beginPath();ctx.moveTo(-L/2,-hh);ctx.lineTo(L/2,-hh);ctx.lineTo(L*0.38,0);ctx.lineTo(-L*0.42,0);ctx.closePath();ctx.fillStyle='#5a3b22';ctx.fill();
+  const plates=clamp(Math.floor(S.cash/8000),0,8);
+  for(let i=0;i<plates;i++){ctx.fillStyle='#c9a96e';ctx.fillRect(-L*0.4+i*(L*0.8/8)+2,-hh*0.62,L*0.8/8-4,hh*0.3)}
+  ctx.fillStyle='#e0403a';ctx.beginPath();ctx.moveTo(-2,-hh-sailH*1.15);ctx.lineTo(-22,-hh-sailH*1.08);ctx.lineTo(-2,-hh-sailH*1.0);ctx.fill();
+  if(S.debt>0){ctx.strokeStyle='rgba(200,200,210,.7)';ctx.setLineDash([3,3]);ctx.beginPath();ctx.moveTo(-L*0.4,0);ctx.lineTo(-L*0.55,Hc*0.06+S.debt/70000*Hc*0.2);ctx.stroke();ctx.setLineDash([])}
+  ctx.restore();
+  // water in front
+  ctx.beginPath();ctx.moveTo(0,Hc);for(let x=0;x<=Wc;x+=6)ctx.lineTo(x,waveY(x));ctx.lineTo(Wc,Hc);ctx.closePath();
+  const wg=ctx.createLinearGradient(0,sea-amp,0,Hc);wg.addColorStop(0,`rgba(${40+30*storm},${70+30*(1-storm)},${120},.95)`);wg.addColorStop(1,'#05030c');ctx.fillStyle=wg;ctx.fill();
+  ctx.fillStyle='rgba(221,216,196,.85)';ctx.font=`600 ${Wc<520?11:13}px Cinzel,serif`;ctx.textAlign='left';
+  ctx.fillText(`Sea: ${Math.round(real*100)}% of 2019 customers`,12,20);
+  ctx.textAlign='right';ctx.fillText(S.sunk?'SUNK':`hull plates = cash · sail = reputation${S.debt?' · chain = debt':''}`,Wc-12,20);
+}
+function loop(now){drawShip(now);requestAnimationFrame(loop)}
+// ── end of voyage ──
+function finale(){
+  const mine=S.value.at(-1)??0,auto=AUTO.value.at(-1)??0,used={};choices.forEach(c=>used[c]=(used[c]||0)+1);
+  const fav=Object.entries(used).sort((a,b)=>b[1]-a[1])[0];
+  const stormQ=LOG.find(e=>W8[e.q].ym==='2020-04');
+  document.getElementById('overBox').innerHTML=`<h2>${S.sunk?'The ship went down':'Voyage complete'}</h2>
+   <p>${S.sunk?`${esc(cap.name)}'s café sank in ${lab(W8[q-1].ym)}.`:`${esc(cap.name)}'s café survived 2019 to 2022.`} A buyer would pay <b>${money(mine)}</b> for it. On autopilot, the same captain with the same luck ${AUTO.sunk?'sank':'ended at <b>'+money(auto)+'</b>'}.</p>
+   <p>${mine>auto?'Your choices made a difference: you beat the autopilot.':'The autopilot did as well or better. Sometimes holding steady is the wise choice.'}</p>
+   ${stormQ?`<p class="note">In the April 2020 quarter, sales were ${money(stormQ.sales)} and profit ${money(stormQ.profit)}. Real US restaurant sales fell by more than half in April 2020.</p>`:''}
+   ${fav?`<p class="note">Your most-used card: ${esc(ITEMS[fav[0]].t)} (${fav[1]} times).</p>`:''}
+   <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn on" id="again">Sail again</button><button class="btn" id="close">Look at the log</button></div>`;
+  document.getElementById('over').classList.add('show');
+  document.getElementById('again').onclick=start;document.getElementById('close').onclick=()=>document.getElementById('over').classList.remove('show');
+}
+document.getElementById('restart').onclick=start;
+document.getElementById('capBean').onclick=e=>{cap=mkCaptain(BEAN);e.target.classList.add('on');document.getElementById('capRand').classList.remove('on');start()};
+document.getElementById('capRand').onclick=e=>{cap=randomCaptain();e.target.classList.add('on');document.getElementById('capBean').classList.remove('on');start()};
+ro.observe(fig);ro.observe(document.getElementById('chart'));size();start();requestAnimationFrame(loop);
+window.__sim={quarter,fresh,mkCaptain,BEAN,W8};
+}
+</script>
+</body>
+</html>

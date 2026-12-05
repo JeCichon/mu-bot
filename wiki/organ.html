@@ -872,6 +872,12 @@ body.nl-dragging,body.nl-dragging *{cursor:ew-resize!important;user-select:none!
 #ep-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;}
 #ep-title{font-family:'Cinzel',serif;font-size:11px;letter-spacing:.22em;color:var(--gold);}
 #ep-info{font-family:'EB Garamond',serif;font-size:13px;color:rgba(230,222,245,.75);margin-bottom:14px;line-height:1.55;}
+#ep-loop-row{display:flex;align-items:center;gap:8px;margin-bottom:6px;}
+#ep-loop-row .ep-lbl{font-family:'Cinzel',serif;font-size:10px;letter-spacing:.18em;color:var(--gold);}
+#ep-loop-row button{background:transparent;border:1px solid rgba(201,169,110,.4);color:var(--gold);border-radius:3px;cursor:pointer;font-family:inherit;font-size:14px;width:26px;height:24px;line-height:1;padding:0;}
+#ep-loop-row button:hover{background:rgba(201,169,110,.15);}
+#ep-loops{width:52px;height:24px;text-align:center;background:#0a0818;border:1px solid rgba(201,169,110,.4);border-radius:3px;color:#fff;font-family:inherit;font-size:14px;}
+#ep-loop-note{font-family:'EB Garamond',serif;font-size:11px;font-style:italic;color:rgba(230,222,245,.55);min-height:16px;margin-bottom:12px;}
 #ep-format-row{display:flex;gap:10px;margin-bottom:10px;}
 .ep-fmt-btn{flex:1;justify-content:center;display:flex;align-items:center;gap:4px;padding:8px 12px;}
 .ep-hint{font-family:'EB Garamond',serif;font-size:10px;font-style:italic;opacity:.55;letter-spacing:0;}
@@ -1118,6 +1124,13 @@ body.nl-dragging,body.nl-dragging *{cursor:ew-resize!important;user-select:none!
     <button id="ep-close" class="tb">Close</button>
   </div>
   <div id="ep-info"></div>
+  <div id="ep-loop-row">
+    <span class="ep-lbl" id="ep-loop-lbl">LOOPS</span>
+    <button id="ep-loop-dn" title="One fewer loop">−</button>
+    <input type="number" id="ep-loops" min="1" max="99" step="1" value="1" title="How many times the whole song plays through in the export"/>
+    <button id="ep-loop-up" title="One more loop">+</button>
+  </div>
+  <div id="ep-loop-note"></div>
   <div id="ep-format-row">
     <button id="ep-wav" class="tb ep-fmt-btn">⬇ WAV &nbsp;<span class="ep-hint">lossless · large</span></button>
     <button id="ep-mp3" class="tb ep-fmt-btn">⬇ MP3 &nbsp;<span class="ep-hint">192kbps · small</span></button>
@@ -1937,9 +1950,22 @@ function triggerDownload(blob,filename){
 }
 
 // ── Export slot list: what to render ────────────────────────────────────
-function buildExportSlots(){
-  if(playMode==='song'&&arrangementClips.length>0){
-    return arrangementClips.map(c=>{
+// LOOPS: how many times the whole thing plays through in the export. Song mode: the whole arrangement is laid down end to end N times
+// (default 1 — the song as it is). Pattern mode: the current pattern repeats N times (default 4, as before). Remembered per mode.
+const EXPORT_LOOPS_MAX_SEC=1200;   // WEDGED: 20 min ceiling so the offline render never asks the browser for gigabytes
+let exportLoopsSong=1,exportLoopsPat=4;
+try{const v=JSON.parse(localStorage.getItem('trico_export_loops')||'null');if(v){exportLoopsSong=Math.max(1,Math.min(99,v.song|0||1));exportLoopsPat=Math.max(1,Math.min(99,v.pat|0||4));}}catch(e){}
+function exportIsSong(){return playMode==='song'&&arrangementClips.length>0;}
+function exportLoopsGet(){return exportIsSong()?exportLoopsSong:exportLoopsPat;}
+function exportLoopsSet(n){
+  n=Math.max(1,Math.min(99,Math.round(+n)||1));
+  if(exportIsSong()) exportLoopsSong=n;else exportLoopsPat=n;
+  try{localStorage.setItem('trico_export_loops',JSON.stringify({song:exportLoopsSong,pat:exportLoopsPat}));}catch(e){}
+}
+function buildExportSlots(loops){
+  if(loops===undefined) loops=exportLoopsGet();
+  if(exportIsSong()){
+    const one=arrangementClips.map(c=>{
       const pat=patterns[c.patternIndex];
       const sc=pat?.stepCount||16;
       return{
@@ -1950,21 +1976,22 @@ function buildExportSlots(){
         trimEnd:c.trimEnd!=null?Math.min(c.trimEnd,sc):sc,
       };
     });
+    const out=[];for(let i=0;i<loops;i++) one.forEach(sl=>out.push({...sl}));
+    return out;
   }
-  // Pattern mode: export current pattern, full length, 4 loops
+  // Pattern mode: export current pattern, full length, N loops
   const pat=patterns[activePatternIndex];
   const sc=pat?.stepCount||16;
-  return[{patternIndex:activePatternIndex,repeats:4,tempo:null,trimStart:0,trimEnd:sc}];
+  return[{patternIndex:activePatternIndex,repeats:loops,tempo:null,trimStart:0,trimEnd:sc}];
 }
 function calcExportDuration(slots){
   const TAIL=1.2;
   let total=TAIL,curBpm=bpm;
   for(const sl of slots){
     if(!patterns[sl.patternIndex]) continue;
-    const b=sl.tempo||curBpm;
+    const b=sl.tempo||curBpm;   // same rule as renderToBuffer: a clip's own tempo, else the song tempo
     const effectiveSteps=sl.trimEnd-sl.trimStart; // respects clip trim
     total+=effectiveSteps*(60/b/4)*sl.repeats;
-    curBpm=sl.tempo||curBpm;
   }
   return total;
 }
@@ -2028,16 +2055,29 @@ async function renderToBuffer(onProgress){
 
 // ── Export popup UI ───────────────────────────────────────────────────────
 const exportPopup=document.getElementById('export-popup');
-function openExportPopup(){
-  const slots=buildExportSlots();
+function exportRefreshInfo(){
+  const song=exportIsSong();
+  const one=calcExportDuration(buildExportSlots(1))-1.2;           // one pass, without the tail
+  const maxLoops=Math.max(1,Math.min(99,Math.floor((EXPORT_LOOPS_MAX_SEC-1.2)/Math.max(one,0.5))));
+  let loops=exportLoopsGet(),capped=false;
+  if(loops>maxLoops){loops=maxLoops;exportLoopsSet(loops);capped=true;}
+  const slots=buildExportSlots(loops);
   const dur=calcExportDuration(slots);
   const wavMB=fmtSize(dur,44100*2*16);
   const mp3MB=fmtSize(dur,192000);
-  const modeLabel=playMode==='song'&&arrangementClips.length>0
-    ?`Song mode · ${slots.length} slot${slots.length!==1?'s':''}`
-    :`Pattern mode · current pattern × 4 loops`;
+  const modeLabel=song
+    ?`Song mode · ${arrangementClips.length} clip${arrangementClips.length!==1?'s':''} · ${fmtDuration(one)} per pass`
+    :`Pattern mode · current pattern · ${fmtDuration(one)} per pass`;
   document.getElementById('ep-info').innerHTML=
     `<strong>${modeLabel}</strong><br>Duration: ~${fmtDuration(dur)}&emsp;WAV ~${wavMB}&emsp;MP3 ~${mp3MB}`;
+  document.getElementById('ep-loop-lbl').textContent=song?'SONG LOOPS':'LOOPS';
+  const inp=document.getElementById('ep-loops');inp.max=maxLoops;if(document.activeElement!==inp||+inp.value!==loops) inp.value=loops;
+  document.getElementById('ep-loop-note').textContent=capped||loops>=maxLoops&&maxLoops<99
+    ?`That's the longest one export can be (${Math.round(EXPORT_LOOPS_MAX_SEC/60)} min).`
+    :(song?(loops>1?'The whole song plays through '+loops+' times, end to end; the last note\'s tail rings out once at the end.':'Raise this to repeat the whole song in the file.'):'');
+}
+function openExportPopup(){
+  exportRefreshInfo();
   document.getElementById('ep-status').textContent='';
   document.getElementById('ep-progress-bar').style.width='0%';
   document.getElementById('ep-wav').disabled=false;
@@ -2081,6 +2121,10 @@ async function runExport(format){
   }
 }
 
+document.getElementById('ep-loop-dn').addEventListener('click',()=>{exportLoopsSet(exportLoopsGet()-1);exportRefreshInfo();});
+document.getElementById('ep-loop-up').addEventListener('click',()=>{exportLoopsSet(exportLoopsGet()+1);exportRefreshInfo();});
+document.getElementById('ep-loops').addEventListener('input',e=>{if(e.target.value==='') return;exportLoopsSet(e.target.value);exportRefreshInfo();});
+document.getElementById('ep-loops').addEventListener('change',()=>{document.getElementById('ep-loops').value=exportLoopsGet();});
 document.getElementById('export-btn').addEventListener('click',openExportPopup);
 document.getElementById('ep-close').addEventListener('click',closeExportPopup);
 document.getElementById('ep-wav').addEventListener('click',()=>runExport('wav'));
