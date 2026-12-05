@@ -273,7 +273,7 @@ details.inside summary{cursor:pointer;color:var(--mute);font-size:13px}
 <div class="dlgback" id="syncdlg"><div class="dlg" role="dialog" aria-label="Sync" id="syncbody"></div></div>
 
 <script>
-const APP_VERSION = "0.24", APP_DATE = "2026-12-01";   // bump this every time the app changes — it shows next to the name so you can tell which copy a device is running
+const APP_VERSION = "0.25", APP_DATE = "2026-12-05";   // bump this every time the app changes — it shows next to the name so you can tell which copy a device is running
 "use strict";
 const KEY = "roomquest.v1";
 const $ = s => document.querySelector(s);
@@ -1726,6 +1726,12 @@ function renderHouse() {
       (S.furniture || []).forEach(f => { if (f.level === "over" || f.kind === "window" || f.kind === "post") return;
         el("rect", { x: -f.w / 20, y: -f.h / 20, width: f.w / 10, height: f.h / 10, fill: "rgba(255,255,255,.10)", stroke: "rgba(255,255,255,.25)", "stroke-width": .6 * u, transform: `translate(${outU(f.x + f.w / 2)} ${outU(f.y + f.h / 2)}) rotate(${f.rot || 0})` }, fg); });
     }
+    if (!r.link && fxRoom !== r.id) {          // a shared room looks lived-in too: its fixtures as quiet footprints
+      const fr = fxFrame(r), fg = el("g", { transform: `translate(${fr.x} ${fr.y}) rotate(${fr.deg})`, style: "pointer-events:none" }, g);
+      fxItems(r.id).forEach(it => { const K = FXK[it.k] || FXK.thing, st = { fill: K.c, "fill-opacity": .16, stroke: K.c, "stroke-opacity": .45, "stroke-width": .7 * u }, ig = el("g", { transform: `translate(${it.x} ${it.y}) rotate(${it.rot})` }, fg);
+        if (K.round) el("ellipse", { cx: 0, cy: 0, rx: it.w / 2, ry: it.d / 2, ...st }, ig); else el("rect", { x: -it.w / 2, y: -it.d / 2, width: it.w, height: it.d, rx: 1.2, ...st }, ig);
+        el("path", { d: `M${-2.5} ${it.d / 2 - 3.5} L${2.5} ${it.d / 2 - 3.5} L0 ${it.d / 2 - .5} Z`, fill: K.c, "fill-opacity": .6 }, ig); });
+    }
     const dg = el("g", { style: "pointer-events:none" }, g); if (!(hRO() && priv && r.id !== HH.roomKey)) G.openings.forEach(o => hDoor(dg, P, o, u));
     const c = hCentroid(P), area = Math.round(hArea(P) / 144), small = Math.min(...P.map(p => p.x)) === Math.max(...P.map(p => p.x));
     const t = el("text", { x: c.x, y: c.y - 2 * u, "text-anchor": "middle", fill: "#ebe7de", "font-size": 13 * u, "font-family": "system-ui", "font-weight": 600, stroke: "#0f1117", "stroke-width": 3.5 * u, "paint-order": "stroke", style: "pointer-events:none" }, g);
@@ -2005,7 +2011,7 @@ async function fxLoad(id, force) {
   if (!r.ok) { f.state = r.status === 404 || (r.json && /relation|schema cache/i.test(JSON.stringify(r.json))) ? "cloud table missing — run the new SQL step" : "offline"; if (fxRoom === id) hhRepaint2(); return; }
   if (f.editing && !force) return; const row = Array.isArray(r.json) && r.json[0];
   f.loaded = true; f.state = ""; if (row) { f.items = (row.data && row.data.items) || []; f.reqs = (row.data && row.data.reqs) || []; f.at = row.updated_at; } else { f.at = null; }
-  if (fxRoom === id) hhRepaint2();
+  if (fxRoom === id) hhRepaint2(); else if (houseOn && !fxRoom) renderHouse();
 }
 function hhRepaint2() { const a = document.activeElement; if (a && a.closest && a.closest("#panel") && a.matches("input,select,textarea")) return; if (houseOn) { renderPanel(); renderHouse(); renderBar(); } }
 function fxMerge(mine, theirs) {
@@ -2025,7 +2031,9 @@ async function fxSave(id, tries = 0) {
   }
   f.state = r.status === 404 ? "cloud table missing — run the new SQL step" : "couldn't save"; return false;
 }
-function fxTick() { if (fxRoom && houseOn && auth && HH && !fxEditing() && !document.hidden) fxLoad(fxRoom); }
+function fxTick() { if (!(houseOn && auth && HH && !document.hidden)) return;
+  if (fxRoom) { if (!fxEditing()) fxLoad(fxRoom); return; }
+  hList().forEach(r => { if (!r.link && r.kind === "bath") fxLoad(r.id); }); }          // bathrooms for now; every shared room once more of them have fixtures
 setInterval(fxTick, 20000);
 function fxPanel() {
   const id = fxRoom, r = hRoom(id); if (!r) { fxRoom = null; return housePanel0(); }
@@ -2249,7 +2257,7 @@ const renderRoom = render; render = function () {
   renderRoom();
 };
 function setHouse(on) {
-  if (on) { houseOn = true; sel = null; menu = null; placing = false; placingSpot = false; $("#sheet").classList.remove("collapsed"); hFit(); hhRefresh(); } else houseOn = false;
+  if (on) { houseOn = true; sel = null; menu = null; placing = false; placingSpot = false; $("#sheet").classList.remove("collapsed"); hFit(); hhRefresh(); setTimeout(fxTick, 400); } else houseOn = false;
   render();
 }
 document.addEventListener("click", e => { const b = e.target.closest("[data-house]"); if (b && b.closest("#layoutbar,#panel")) setHouse(b.dataset.house === "open"); });

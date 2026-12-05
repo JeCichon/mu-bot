@@ -58,3 +58,15 @@ Notes
 
 ## Great Library export (idea, Option 1)
 - A Books section with an "Export for the Great Library" button: pick books, get a .sql file (INSERT into library_entries + library_card_assignments) to run in the Great Library Supabase project.
+
+## v0.24 — Phase C: the fridge (2026-12-01)
+- "+ Mini fridge" (panel, or right-click floor) adds the Saeoola HLBCD90 at true size (17.6 x 18.3 x 33.8 in), pink outline.
+- Any furniture can "Make this a fridge / food shelf". "Open it" shows a cutaway: freezer box, top/middle shelf, crisper, door bins (heights from Justin's photo estimates). "Edit shelves" renames / re-heights / adds / removes shelves.
+- Food: pick a preset (milk 7d, yogurt 14d, leftovers 4d…) or type days. Chip goes blue → red, blinks when past; "Used it up", "Bought fresh", "Toss". All undoable. Stored in S.stock (syncs with personal data).
+- Fridge on the map/3D takes the colour of its worst item; Tasks sidebar lists "Food to use soon"; late badge counts overdue food.
+- Next: drawers/closets reuse the same container; pace-of-consumption reminders; Phase D barcode.
+
+## v0.25 — shared rooms on the house map (2026-12-05)
+- Bathroom fixtures (and any shared room's) now show as quiet footprints with their front arrow on the house map, loaded for every bathroom, not only the one you stepped into.
+- APPROVED ORDER: (1) bathroom becomes a regular shared room (1a done: house-map footprints; 1b: open it in the normal editor — piles, areas, homes, undo, tap-to-select, right-click) → (2) Areas + Quests unified (spots→areas, tasks→quests; sort/clean/home folded into tap-in-place; modes become Arrange/Play) → (3) Calendar (own Systems tab, per-day private notepad whose bullets can become quests; maybe Google Calendar link) → (4) level items (full→drain; trash fills→spills), weighing pace, shower grime → (5) barcode scanner, hallway.
+- Design notes: Quest = actionable (private/shared, rhythm). Calendar shows quests, food expiry, run-out dates, reweigh reminders, events. Level from label size: empty weight = first full weight − label volume×~density; fallback drag-the-liquid slider.
