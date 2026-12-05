@@ -70,3 +70,10 @@ Notes
 - Bathroom fixtures (and any shared room's) now show as quiet footprints with their front arrow on the house map, loaded for every bathroom, not only the one you stepped into.
 - APPROVED ORDER: (1) bathroom becomes a regular shared room (1a done: house-map footprints; 1b: open it in the normal editor — piles, areas, homes, undo, tap-to-select, right-click) → (2) Areas + Quests unified (spots→areas, tasks→quests; sort/clean/home folded into tap-in-place; modes become Arrange/Play) → (3) Calendar (own Systems tab, per-day private notepad whose bullets can become quests; maybe Google Calendar link) → (4) level items (full→drain; trash fills→spills), weighing pace, shower grime → (5) barcode scanner, hallway.
 - Design notes: Quest = actionable (private/shared, rhythm). Calendar shows quests, food expiry, run-out dates, reweigh reminders, events. Level from label size: empty weight = first full weight − label volume×~density; fallback drag-the-liquid slider.
+
+## v0.26 — step inside a shared room (2026-12-05)
+- Bathroom (any shared room): "🚪 Step inside and arrange it" opens it in the normal editor — furniture, piles, spots, undo, taps, right-click, fridge/containers. Your own room is set aside (VISIT) and untouched; leaving restores it. Personal sync, undo persistence and house refresh are paused while inside.
+- Saved to household_fixtures.data {items, reqs, piles, spots}; per-item newest-wins merge with tombstones. Pieces keep the full furniture object in item.f; legacy x/y/w/d/rot kept for house-map footprints.
+- Ownership: "Who owns it?" picker (nobody / me / members who have signed in). Owned pieces are visible to everyone, locked for everyone else; edits/deletes by others are discarded on save. Walls stay admin-only on the house map (wall edits inside a visit are not saved).
+- Old "Edit what's in the room" fixture editor retired (t34's fixture-edit steps no longer apply).
+- Next: step 2 — Areas + Quests.

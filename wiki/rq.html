@@ -273,7 +273,7 @@ details.inside summary{cursor:pointer;color:var(--mute);font-size:13px}
 <div class="dlgback" id="syncdlg"><div class="dlg" role="dialog" aria-label="Sync" id="syncbody"></div></div>
 
 <script>
-const APP_VERSION = "0.25", APP_DATE = "2026-12-05";   // bump this every time the app changes — it shows next to the name so you can tell which copy a device is running
+const APP_VERSION = "0.26", APP_DATE = "2026-12-05";   // bump this every time the app changes — it shows next to the name so you can tell which copy a device is running
 "use strict";
 const KEY = "roomquest.v1";
 const $ = s => document.querySelector(s);
@@ -362,8 +362,8 @@ function defaults() {
 }
 let S = (() => { try { const r = localStorage.getItem(KEY); if (r) return JSON.parse(r); } catch (e) {} return defaults(); })();
 function syncLayout() { const L = S.layouts && S.layouts.find(l => l.id === S.layoutId); if (L) L.furniture = S.furniture; }
-let onSaved = null;
-function save() { syncLayout(); try { const c = { ...S }; delete c.furniture; localStorage.setItem(KEY, JSON.stringify(c)); } catch (e) {} if (onSaved) onSaved(); }
+let onSaved = null, VISIT = null;                  // VISIT: you are standing inside a shared room — your own room is set aside until you leave
+function save() { if (VISIT) { visitDirty(); return; } syncLayout(); try { const c = { ...S }; delete c.furniture; localStorage.setItem(KEY, JSON.stringify(c)); } catch (e) {} if (onSaved) onSaved(); }
 function migrate() {
   if (!S.tasks) S.tasks = [];
   if (!S.layouts) { S.layouts = [{ id: uid(), name: "Current room", furniture: S.furniture }]; S.layoutId = S.layouts[0].id; }
@@ -397,7 +397,7 @@ let undoStack = [], redoStack = [], pre = null, typing = null, dragBefore = null
 try { const r = JSON.parse(localStorage.getItem(UKEY) || "[]"); if (Array.isArray(r)) undoStack = r.filter(e => e && typeof e.before === "string" && e.label).slice(-40); } catch (e) {}
 if (legacyConverted) undoStack = [];
 function snapshot() { syncLayout(); const c = { ...S }; delete c.furniture; return JSON.stringify(c); }
-function flushUndo() { for (const n of [10, 5, 2, 0]) { try { localStorage.setItem(UKEY, JSON.stringify(undoStack.slice(-n))); return; } catch (e) {} } }
+function flushUndo() { if (VISIT) return; for (const n of [10, 5, 2, 0]) { try { localStorage.setItem(UKEY, JSON.stringify(undoStack.slice(-n))); return; } catch (e) {} } }
 function persistUndo() { clearTimeout(persistT); persistT = setTimeout(flushUndo, 700); }
 document.addEventListener("visibilitychange", () => { if (document.hidden) flushUndo(); });
 function pushUndo(label, before, quiet) {
@@ -1086,6 +1086,7 @@ function layoutPanel() {
   <label>Pick any piece (even one hiding under another)<select data-f="pickf"><option value="">— choose a piece —</option>${S.furniture.map(x => `<option value="${x.id}" ${f && f.id === x.id ? "selected" : ""}>${esc(x.name)}${lvTag(x)}</option>`).join("")}</select></label>
   ${f ? `<div class="card">
     <label>Name<input data-f="fname" value="${esc(f.name)}"></label>
+    ${VISIT ? vOwnerSel(f) : ""}
     ${f.cont ? `<div class="row"><button class="primary" data-act="openCont">🧊 Open it — see what's inside</button></div>` : `<div class="row"><button class="small" data-act="mkCont">Make this a fridge / food shelf</button></div>`}
     <div class="two">
       <label>Type<select data-f="ftype"><option value="furniture" ${f.type === "furniture" ? "selected" : ""}>Furniture</option><option value="large" ${f.type === "large" ? "selected" : ""}>Large item</option></select></label>
@@ -1318,6 +1319,7 @@ $("#panel").addEventListener("input", e => {
   else if (f === "rceil" && R) R.ceiling = +v || 96;
   else if ((f === "vx" || f === "vy") && R && R.pts[+id]) R.pts[+id][f === "vx" ? "x" : "y"] = +v || 0;
   else if (op && (f === "oat" || f === "owid" || f === "ohgt" || f === "osill")) op[{ oat: "at", owid: "w", ohgt: "h", osill: "sill" }[f]] = +v || 0;
+  else if (f === "fowner" && fu && VISIT) { const o = vOwners().find(x => x.id === v); if (o) { fu.oid = o.id; fu.on = o.name; } else { delete fu.oid; delete fu.on; } }
   else if (f === "fname" && fu) { fu.name = v; S.homes.forEach(h => { if (h.furnId === fu.id) { h.name = v; document.querySelectorAll('[data-f=hname]').forEach(n => { if (n.dataset.id === h.id) n.value = v; }); } }); }
   else if (f === "fht" && fu) { fu.ht = Math.max(1, +v || 1); const n = $("#htnote"); if (n) n.innerHTML = htNote(fu); }
   else if (f === "fz" && fu) { fu.z = Math.max(0, +v || 0); const n = $("#htnote"); if (n) n.innerHTML = htNote(fu); }
@@ -1575,6 +1577,7 @@ const renderMapTop = renderMap; renderMap = function () {
   renderMapTop(); if (viewMode === "iso") renderIso(); else if (viewMode !== "top") renderSide();
 };
 function renderBar() {
+  if (VISIT) { $("#layoutbar").innerHTML = `<div class="lays"><button class="small" data-vis="exit">← Back to the house map</button><b style="margin-left:8px">${esc(S.room.name)}</b><span class="hint" style="margin:0 0 0 10px">${esc(VISIT.state || "shared with the whole house")}</span></div>`; return; }
   if (!S.room) { $("#layoutbar").innerHTML = ""; return; }
   const L = S.layouts, o = otherLayout();
   $("#layoutbar").innerHTML = `<div class="lays">${L.map((l, i) => `<button class="lay ${l.id === S.layoutId ? "on" : ""}" data-lay="${l.id}"><kbd>${i + 1}</kbd> <span class="nm">${esc(l.name)}</span></button>`).join("")}
@@ -1729,7 +1732,7 @@ function renderHouse() {
     if (!r.link && fxRoom !== r.id) {          // a shared room looks lived-in too: its fixtures as quiet footprints
       const fr = fxFrame(r), fg = el("g", { transform: `translate(${fr.x} ${fr.y}) rotate(${fr.deg})`, style: "pointer-events:none" }, g);
       fxItems(r.id).forEach(it => { const K = FXK[it.k] || FXK.thing, st = { fill: K.c, "fill-opacity": .16, stroke: K.c, "stroke-opacity": .45, "stroke-width": .7 * u }, ig = el("g", { transform: `translate(${it.x} ${it.y}) rotate(${it.rot})` }, fg);
-        if (K.round) el("ellipse", { cx: 0, cy: 0, rx: it.w / 2, ry: it.d / 2, ...st }, ig); else el("rect", { x: -it.w / 2, y: -it.d / 2, width: it.w, height: it.d, rx: 1.2, ...st }, ig);
+        if (K.round || (it.f && it.f.shape === "ellipse")) el("ellipse", { cx: 0, cy: 0, rx: it.w / 2, ry: it.d / 2, ...st }, ig); else el("rect", { x: -it.w / 2, y: -it.d / 2, width: it.w, height: it.d, rx: 1.2, ...st }, ig);
         el("path", { d: `M${-2.5} ${it.d / 2 - 3.5} L${2.5} ${it.d / 2 - 3.5} L0 ${it.d / 2 - .5} Z`, fill: K.c, "fill-opacity": .6 }, ig); });
     }
     const dg = el("g", { style: "pointer-events:none" }, g); if (!(hRO() && priv && r.id !== HH.roomKey)) G.openings.forEach(o => hDoor(dg, P, o, u));
@@ -2010,7 +2013,7 @@ async function fxLoad(id, force) {
   const r = await sb("/rest/v1/household_fixtures?household_id=eq." + HH.id + "&room_id=eq." + encodeURIComponent(id) + "&select=data,updated_at");
   if (!r.ok) { f.state = r.status === 404 || (r.json && /relation|schema cache/i.test(JSON.stringify(r.json))) ? "cloud table missing — run the new SQL step" : "offline"; if (fxRoom === id) hhRepaint2(); return; }
   if (f.editing && !force) return; const row = Array.isArray(r.json) && r.json[0];
-  f.loaded = true; f.state = ""; if (row) { f.items = (row.data && row.data.items) || []; f.reqs = (row.data && row.data.reqs) || []; f.at = row.updated_at; } else { f.at = null; }
+  f.loaded = true; f.state = ""; if (row) { f.items = (row.data && row.data.items) || []; f.reqs = (row.data && row.data.reqs) || []; f.piles = (row.data && row.data.piles) || []; f.spots = (row.data && row.data.spots) || []; f.at = row.updated_at; } else { f.at = null; }
   if (fxRoom === id) hhRepaint2(); else if (houseOn && !fxRoom) renderHouse();
 }
 function hhRepaint2() { const a = document.activeElement; if (a && a.closest && a.closest("#panel") && a.matches("input,select,textarea")) return; if (houseOn) { renderPanel(); renderHouse(); renderBar(); } }
@@ -2020,14 +2023,14 @@ function fxMerge(mine, theirs) {
 function fxMergeReqs(mine, theirs) { const m = new Map(); (theirs || []).forEach(x => m.set(x.id, x)); (mine || []).forEach(x => { const o = m.get(x.id); m.set(x.id, o ? { ...x, done: x.done || o.done } : x); }); return [...m.values()]; }
 async function fxSave(id, tries = 0) {
   const f = fxGet(id); if (!auth || !HH) return false; f.state = "saving…";
-  const body = { items: fxAll(id), reqs: f.reqs || [] }; let r;
+  const body = { items: fxAll(id), reqs: f.reqs || [], piles: f.piles || [], spots: f.spots || [] }; let r;
   if (f.at) r = await sb("/rest/v1/household_fixtures?household_id=eq." + HH.id + "&room_id=eq." + encodeURIComponent(id) + "&updated_at=eq." + encodeURIComponent(f.at), { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify({ data: body, updated_at: new Date().toISOString() }) });
   else r = await sb("/rest/v1/household_fixtures", { method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify({ household_id: HH.id, room_id: id, data: body }) });
   const row = r.ok && Array.isArray(r.json) && r.json[0];
   if (row) { f.at = row.updated_at; f.state = ""; return true; }
   if ((r.ok || r.status === 409) && tries < 2) {              // somebody saved first: fold their changes in (newest change to each thing wins) and try again
     const g = await sb("/rest/v1/household_fixtures?household_id=eq." + HH.id + "&room_id=eq." + encodeURIComponent(id) + "&select=data,updated_at");
-    if (g.ok && Array.isArray(g.json)) { const t = g.json[0]; if (t) { f.items = fxMerge(fxAll(id), t.data && t.data.items); f.reqs = fxMergeReqs(f.reqs, t.data && t.data.reqs); f.at = t.updated_at; } else f.at = null; return fxSave(id, tries + 1); }
+    if (g.ok && Array.isArray(g.json)) { const t = g.json[0]; if (t) { f.items = fxMerge(fxAll(id), t.data && t.data.items); f.reqs = fxMergeReqs(f.reqs, t.data && t.data.reqs); f.piles = fxMerge(f.piles, t.data && t.data.piles); f.spots = fxMerge(f.spots, t.data && t.data.spots); f.at = t.updated_at; } else f.at = null; return fxSave(id, tries + 1); }
   }
   f.state = r.status === 404 ? "cloud table missing — run the new SQL step" : "couldn't save"; return false;
 }
@@ -2048,7 +2051,7 @@ function fxPanel() {
   const conf = f.confirm === "save" ? `<p style="margin:10px 0 8px">Save these changes? Everyone in the house will see them.</p><div class="row"><button class="primary" data-fx="saveyes">Yes, save</button><button class="small" data-fx="keep">Keep editing</button></div>`
     : f.confirm === "discard" ? `<p style="margin:10px 0 8px">Throw away everything you changed since you pressed Edit?</p><div class="row"><button class="danger" data-fx="discardyes">Yes, discard</button><button class="small" data-fx="keep">Keep editing</button></div>`
     : `<div class="row"><button class="primary" data-fx="save">Save…</button><button class="small" data-fx="discard">Discard</button></div>`;
-  if (!ed) h += `<div class="row"><button class="primary" data-fx="edit">✏️ Edit what's in the room</button></div><p class="hint">Add, move or turn things. Nothing changes for anyone until you save. Tap anything on the map to see who placed it.</p>`;
+  if (!ed) h += `<div class="row"><button class="primary" data-fx="visit">🚪 Step inside and arrange it</button></div><p class="hint">Opens this room in the full editor — furniture, piles, spots, undo, right-click. Everyone in the house sees what you change. Things owned by someone else stay put for you.</p>`;
   else h += `<div class="card" style="border-color:#f2b84b"><b>✏️ Editing</b><p class="hint" style="margin:4px 0 0">Drag things on the map. Changes stay here until you save.</p>${conf}</div><div class="hint" style="margin:8px 0 4px"><b>Add something</b></div><div class="row">${Object.entries(FXK).map(([k, v]) => `<button class="small" data-fx="add" data-k="${k}">+ ${v.n}</button>`).join("")}</div>`;
   h += `<div class="row" style="margin-top:12px">${items.map(x => `<span class="chip ${x.id === fxSel ? "on" : ""}" data-fx="pick" data-id="${x.id}">${x.oid ? "🔒" : ""} ${esc(x.name)}</span>`).join("") || '<span class="hint">Nothing in here yet.</span>'}</div>`;
   if (sel) {
@@ -2072,6 +2075,7 @@ function fxApply(k, t, final) {
 }
 async function fxAct(b) {
   const a = b.dataset.fx, f = fxRoom ? fxGet(fxRoom) : null, r = fxRoom && hRoom(fxRoom);
+  if (a === "visit") { enterVisit(fxRoom); return; }
   if (a === "enter") { const R = hRoom(b.dataset.id); if (!R) return; fxRoom = R.id; hsel = R.id; fxSel = null; fxAsk = false; fxGet(R.id).note = ""; fxFit(R.id); renderBar(); renderPanel(); renderHouse(); fxLoad(R.id); return; }
   if (a === "leave") { fxRoom = null; fxSel = null; hFit(); renderBar(); renderPanel(); renderHouse(); return; }
   if (!f || !r) return; f.note = "";
@@ -2241,6 +2245,51 @@ $("#fgdlg").addEventListener("change", e => {
 document.addEventListener("keydown", e => { if (e.key === "Escape" && fg) fgClose(); });
 setInterval(() => { if (fg && !document.hidden && !$("#fgbody").contains(document.activeElement)) fgRender(); }, 60000);
 
+
+/* ---------- stepping inside a shared room: the normal editor, pointed at the house's copy of the room ---------- */
+const vOwners = () => { const me = fxMe(), out = [{ id: me.id, name: me.name }]; (hhMembers || []).forEach(m => { if (!m.user_id || m.user_id === me.id) return; const r = (S.house && S.house.rooms || []).find(x => x.id === m.room_key); out.push({ id: m.user_id, name: (r && r.owner) || (m.email || "member").split("@")[0] }); }); return out; };
+const vOwnerSel = f => { const os = vOwners(), mine = !f.oid || f.oid === fxMe().id; if (!mine) return `<p class="hint" style="margin:6px 0">🔒 Owned by ${esc(f.on || "someone")} — only they can move or change it.</p>`;
+  return `<label>Who owns it?<select data-f="fowner"><option value="">Nobody — anyone can move it</option>${os.map(o => `<option value="${esc(o.id)}" ${f.oid === o.id ? "selected" : ""}>${esc(o.name)}${o.id === fxMe().id ? " (me)" : ""}</option>`).join("")}</select></label>`; };
+function vToF(it) {
+  const b = it.f ? { ...it.f } : { kind: "furn", type: "furniture", shape: (FXK[it.k] || {}).round ? "ellipse" : "rect", w: it.w * 10, h: it.d * 10, x: 0, y: 0, rot: it.rot || 0, face: 2, locked: false, ht: it.h, z: 0, level: "floor", onId: null, odx: 0, ody: 0, orot: 0 };
+  if (!it.f) { b.x = inU(it.x) - b.w / 2; b.y = inU(it.y) - b.h / 2; }
+  b.id = it.id; b.name = it.name; if (it.oid) { b.oid = it.oid; b.on = it.on; } else { delete b.oid; delete b.on; }
+  if (!fxCan(it)) b.locked = true; return b;
+}
+function vFromF(F, o, me) {
+  const fc = F.face || 0, odd = fc % 2, cx = outU(F.x + F.w / 2), cy = outU(F.y + F.h / 2), it = { id: F.id, k: (o && o.k) || "thing", name: F.name, x: +cx.toFixed(1), y: +cy.toFixed(1), w: +((odd ? F.h : F.w) / 10).toFixed(1), d: +((odd ? F.w : F.h) / 10).toFixed(1), h: F.ht, rot: ((F.rot || 0) + fc * 90 + 180) % 360, by: o ? o.by : me.name, f: { ...F } };
+  if (F.oid) { it.oid = F.oid; it.on = F.on; } return it;
+}
+function vList(f, key, arr, now) {
+  const old = new Map((f[key] || []).map(x => [x.id, x])), out = [], seen = new Set();
+  arr.forEach(x => { seen.add(x.id); const o = old.get(x.id), same = o && !o.del && canon({ ...o, t: 0 }) === canon({ ...x, t: 0 }); out.push({ ...x, t: same ? o.t : now }); });
+  old.forEach((o, k) => { if (!seen.has(k)) out.push(o.del ? o : { ...o, del: true, t: now }); }); f[key] = out;
+}
+function enterVisit(id) {
+  const R = hRoom(id); if (!R || R.link || hGeom(R).pts.length < 3) return; const fr = fxFrame(R), G = hGeom(R), f = fxGet(id), st = { S, undoStack, redoStack };
+  const ns = defaults(); ns.room = { name: R.name, ceiling: G.ceiling || 96, pts: G.pts.map(p => { const l = fxLocal(fr, p); return { x: +l.x.toFixed(2), y: +l.y.toFixed(2) }; }), openings: (G.openings || []).map(o => ({ ...o })) };
+  ns.furniture = fxItems(id).map(vToF); ns.piles = (f.piles || []).filter(x => !x.del).map(x => ({ ...x })); ns.spots = (f.spots || []).filter(x => !x.del).map(x => ({ ...x }));
+  S = ns; migrate(); undoStack = []; redoStack = []; VISIT = { id, st, dirty: false, state: "" }; mode = "layout"; sel = null; menu = null; houseOn = false; fxRoom = null;
+  render(); fitView(); renderMap();
+}
+let vTimer = 0;
+function visitDirty() { if (!VISIT) return; syncLayout(); VISIT.dirty = true; VISIT.state = "saving for everyone…"; clearTimeout(vTimer); vTimer = setTimeout(visitCommit, 900); }
+async function visitCommit() {
+  if (!VISIT || !VISIT.dirty) return true; clearTimeout(vTimer); VISIT.dirty = false; syncLayout();
+  const id = VISIT.id, f = fxGet(id), me = fxMe(), now = Date.now(), old = new Map(fxAll(id).map(x => [x.id, x])), out = [], seen = new Set();
+  S.furniture.forEach(F => { seen.add(F.id); const o = old.get(F.id); if (o && !fxCan(o)) { out.push(o); return; }                  // somebody else's piece: whatever happened to it here, it stays as they left it
+    const it = vFromF(F, o, me), same = o && !o.del && canon({ ...o, t: 0 }) === canon({ ...it, t: 0 }); it.t = same ? o.t : now; out.push(it); });
+  old.forEach((o, k) => { if (seen.has(k)) return; out.push(o.del || !fxCan(o) ? o : { ...o, del: true, t: now }); });
+  f.items = out; vList(f, "piles", S.piles, now); vList(f, "spots", S.spots, now);
+  const ok = await fxSave(id); if (VISIT && VISIT.id === id) { VISIT.state = ok ? "saved for everyone ✓" : "couldn't save — will try again"; if (!ok) VISIT.dirty = true; renderBar(); } return ok;
+}
+async function exitVisit() {
+  if (!VISIT) return; const v = VISIT; await visitCommit(); if (VISIT && VISIT.dirty && !VISIT.retry) { VISIT.retry = true; renderBar(); return; }     // couldn't save: stay once so nothing is lost silently
+  S = v.st.S; undoStack = v.st.undoStack; redoStack = v.st.redoStack; VISIT = null; mode = "layout"; sel = null; menu = null; houseOn = true; hsel = v.id; fxRoom = null; hFit(); render(); fxLoad(v.id, true);
+}
+document.addEventListener("click", e => { if (e.target.closest("[data-vis=exit]")) exitVisit(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden && VISIT && VISIT.dirty) visitCommit(); });
+
 /* ---------- wiring: the House chip, the bar, and switching the stage between the room and the house ---------- */
 const renderBarRoom = renderBar; renderBar = function () {
   if (houseOn && fxRoom && hRoom(fxRoom)) { $("#layoutbar").innerHTML = `<div class="lays"><button class="small" data-fx="leave">← Back to the house map</button><b style="margin-left:6px">🚪 ${esc(hName(hRoom(fxRoom)))}</b>${FX[fxRoom] && FX[fxRoom].editing ? `<span class="hint" style="margin:0 6px 0 10px">✏️ editing</span><button class="small primary" data-fx="save">Save…</button>` : ""}</div>`; return; }
@@ -2257,6 +2306,7 @@ const renderRoom = render; render = function () {
   renderRoom();
 };
 function setHouse(on) {
+  if (on && VISIT) { exitVisit(); return; }
   if (on) { houseOn = true; sel = null; menu = null; placing = false; placingSpot = false; $("#sheet").classList.remove("collapsed"); hFit(); hhRefresh(); setTimeout(fxTick, 400); } else houseOn = false;
   render();
 }
@@ -2337,7 +2387,7 @@ const rowUrl = extra => "/rest/v1/room_quest_state?user_id=eq." + auth.uid + (ex
 const dirty = () => meta.editedAt > meta.syncedAt;
 function schedulePush() { clearTimeout(pushTimer); pushTimer = setTimeout(() => syncNow(), 3500); }
 async function syncNow(force) {
-  if (!auth || syncBusy || (conflict && !force)) return; syncBusy = true; if (syncState !== "pending") setSync("busy");
+  if (!auth || VISIT || syncBusy || (conflict && !force)) return; syncBusy = true; if (syncState !== "pending") setSync("busy");
   try { await checkRemote(); } catch (e) { setSync(navigator.onLine === false || /fetch|network|Failed/i.test(String(e && e.message)) ? "offline" : "error", "Sync problem: " + (e && e.message || e)); }
   finally { syncBusy = false; if (auth && !conflict && dirty() && syncState === "ok") schedulePush(); }
 }
@@ -2471,7 +2521,7 @@ function hhRepaint() {
   if (!S.room && !houseOn) render(); else { renderBar(); if (houseOn) { renderPanel(); renderHouse(); } }
 }
 async function hhRefresh() {
-  if (!auth || hhBusy) return; hhBusy = true; const gen0 = hhGen;
+  if (!auth || VISIT || hhBusy) return; hhBusy = true; const gen0 = hhGen;
   try {
     await sb("/rest/v1/rpc/claim_invites", { method: "POST", body: "{}" });                        // turns an email invite into a key
     const r = await sb("/rest/v1/household_members?user_id=eq." + auth.uid + "&select=household_id,role,room_key,households(name)&limit=1"); if (!r.ok) throw new Error(hhErr(r));
