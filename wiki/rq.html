@@ -235,6 +235,7 @@ details.inside summary{cursor:pointer;color:var(--mute);font-size:13px}
         <rect x="-1500" y="-1500" width="6000" height="6000" fill="url(#grid)" data-t="bg"/>
         <g id="walls" style="pointer-events:none"></g>
         <g id="ghost" style="pointer-events:none"></g>
+        <g id="regions"></g>
         <g id="furn"></g>
         <g id="tags" style="pointer-events:none"></g>
         <g id="piles"></g>
@@ -273,7 +274,7 @@ details.inside summary{cursor:pointer;color:var(--mute);font-size:13px}
 <div class="dlgback" id="syncdlg"><div class="dlg" role="dialog" aria-label="Sync" id="syncbody"></div></div>
 
 <script>
-const APP_VERSION = "0.28", APP_DATE = "2026-12-05";   // bump this every time the app changes — it shows next to the name so you can tell which copy a device is running
+const APP_VERSION = "0.29", APP_DATE = "2026-12-06";   // bump this every time the app changes — it shows next to the name so you can tell which copy a device is running
 "use strict";
 const KEY = "roomquest.v1";
 const $ = s => document.querySelector(s);
@@ -632,6 +633,7 @@ function applyRiders() {              // riders follow whatever they sit on
   });
 }
 function attachSpot(sp) {     // a spot dropped on a piece sticks to it and follows it around
+  if (sp.w) { sp.furnId = null; return; }            // a region is a patch of floor: it never rides on a piece
   sp.furnId = null;
   const ord = drawOrder();
   for (let i = ord.length - 1; i >= 0; i--) {
@@ -757,7 +759,12 @@ function renderMap() {
   });
 
   // spots: pinned notes with jobs
-  const sg = $("#spots"); sg.innerHTML = "";
+  const sg = $("#spots"); sg.innerHTML = ""; const rgG = $("#regions"); rgG.innerHTML = "";
+  S.spots.forEach(sp => { if (!sp.w) return; const aq = (S.tasks || []).filter(t => t.type === "fresh" && t.areaId === sp.id).sort((a, b) => tkFrac(b) - tkFrac(a))[0], c = aq ? tkCol(tkFrac(aq)) : (sp.color || "#8aa4ff"), isSel = sel && sel.type === "spot" && sel.id === sp.id;
+    const rg = el("g", { "data-t": "spot", "data-id": sp.id, "data-reg": "1", style: mode === "spots" ? "cursor:move" : "cursor:pointer" }, rgG);
+    const rc = el("rect", { x: sp.x - sp.w / 2, y: sp.y - sp.h / 2, width: sp.w, height: sp.h, rx: 14 * u, fill: c, "fill-opacity": isSel ? .22 : .13, stroke: isSel ? "#f2b84b" : c, "stroke-width": (isSel ? 4 : 3) * u, "stroke-dasharray": `${14 * u} ${9 * u}` }, rg); if (aq && tkFrac(aq) >= 1) rc.setAttribute("class", "tblink");
+    if (sp.title) { const t = el("text", { x: sp.x - sp.w / 2 + 14 * u, y: sp.y - sp.h / 2 + 30 * u, fill: "#ebe7de", "font-size": 24 * u, "font-weight": 600, "font-family": "system-ui", stroke: "#0f1117", "stroke-width": 5 * u, "paint-order": "stroke", style: "pointer-events:none" }, rg); t.textContent = sp.title; }
+    if (isSel && mode === "spots") el("circle", { "data-t": "sresize", "data-id": sp.id, cx: sp.x + sp.w / 2, cy: sp.y + sp.h / 2, r: 20 * u, fill: "#f2b84b", style: "cursor:nwse-resize" }, sg); });
   S.spots.forEach(sp => {
     const p = spotPos(sp), open = sp.actions.filter(actOpen), k = open[0] ? kindOf(open[0]) : null;
     const hot = hlKind && open.some(a => a.kind === hlKind), dim = (hlKind && !hot) || (mode === "clean" && cleanHome);
@@ -765,7 +772,6 @@ function renderMap() {
     const aq = (S.tasks || []).filter(t => t.type === "fresh" && t.areaId === sp.id).sort((a, b) => tkFrac(b) - tkFrac(a))[0];
     const r = 22 * u * (hot ? 1.25 : 1), c = aq ? tkCol(tkFrac(aq)) : sp.color || (k ? k.color : (sp.actions.length ? "#6fcf97" : "#98a0b3"));
     const ring = el("circle", { r, fill: sp.color ? sp.color + "33" : "#161922", stroke: c, "stroke-width": 5 * u }, g); if (hot) ring.setAttribute("class", "pulse"); else if (aq && tkFrac(aq) >= 1) ring.setAttribute("class", "tblink");
-    if (sp.title) { const lb = el("text", { y: r + 14 * u, "text-anchor": "middle", fill: "#ebe7de", "font-size": 12 * u, "font-weight": 600, stroke: "#0f1117", "stroke-width": 3 * u, "paint-order": "stroke", style: "pointer-events:none" }, g); lb.textContent = sp.title; }
     const ic = el("text", { y: r * .34, "text-anchor": "middle", "font-size": r * .95, style: "pointer-events:none" }, g);
     ic.textContent = k ? k.icon : (sp.actions.length ? "✓" : "📝");
     if (open.length > 1) {
@@ -774,7 +780,7 @@ function renderMap() {
     }
     const isSel = sel && sel.type === "spot" && sel.id === sp.id;
     if (isSel) el("circle", { r: r + 10 * u, fill: "none", stroke: "#f2b84b", "stroke-width": 4, "stroke-dasharray": "10 8" }, g);
-    if (sp.title && (isSel || scale() > .4)) {
+    if (sp.title && !sp.w && (isSel || scale() > .4)) {
       const t = el("text", { y: r + 28 * u, "text-anchor": "middle", fill: "#ebe7de", "font-size": 24 * u, "font-family": "system-ui", stroke: "#0f1117", "stroke-width": 5 * u, "paint-order": "stroke", style: "pointer-events:none" }, g); t.textContent = sp.title;
     }
   });
@@ -812,8 +818,8 @@ svg.addEventListener("pointerdown", e => {
   if (ptrs.size === 2) { startPinch(); return; }
   if (ptrs.size > 2) return;
   const p = pt(e), t = e.target.closest("[data-t]"), type = t && t.dataset.t, id = t && t.dataset.id;
-  const cands = []; try { document.elementsFromPoint(e.clientX, e.clientY).forEach(n => { const q = n.closest && n.closest("[data-t]"), ty = q && q.dataset.t; if ((ty === "pile" || ty === "spot" || ty === "furn") && !cands.some(c => c.type === ty && c.id === q.dataset.id)) cands.push({ type: ty, id: q.dataset.id }); }); } catch (_) {}
-  cands.sort((a, b) => (a.type === "furn") - (b.type === "furn"));            // spots and piles first, then furniture, each in the order they sit on the map
+  const cands = []; try { document.elementsFromPoint(e.clientX, e.clientY).forEach(n => { const q = n.closest && n.closest("[data-t]"), ty = q && q.dataset.t; if ((ty === "pile" || ty === "spot" || ty === "furn") && !cands.some(c => c.type === ty && c.id === q.dataset.id)) cands.push({ type: ty, reg: q.dataset.reg === "1", id: q.dataset.id }); }); } catch (_) {}
+  cands.sort((a, b) => (a.reg ? 2 : a.type === "furn" ? 1 : 0) - (b.reg ? 2 : b.type === "furn" ? 1 : 0));            // spots and piles first, then furniture, each in the order they sit on the map
   tap = { x: e.clientX, y: e.clientY, moved: false, type, id, cands, prevSel: sel ? { type: sel.type, id: sel.id } : null };
   ctxHoldStart(e, cands);
   if (placing && mode === "piles" && (!t || type === "bg" || type === "furn")) {
@@ -821,7 +827,7 @@ svg.addEventListener("pointerdown", e => {
     const b4 = snapshot(); S.piles.push(pile); pushUndo("Add pile", b4); sel = { type: "pile", id: pile.id }; placing = false; tap = null; setTimeout(() => $("#sheet").classList.remove("collapsed"), 450); save(); render(); focusId("pname"); return;
   }
   if (placingSpot && mode === "spots" && (!t || type === "bg" || type === "furn")) {
-    const sp = { id: uid(), title: "", note: "", x: snap(p.x), y: snap(p.y), furnId: null, dx: 0, dy: 0, actions: [] };
+    const sp = { id: uid(), title: "", note: "", x: snap(p.x), y: snap(p.y), w: 600, h: 400, furnId: null, dx: 0, dy: 0, actions: [] };
     const b4 = snapshot(); attachSpot(sp); S.spots.push(sp); pushUndo("Add area", b4); sel = { type: "spot", id: sp.id }; placingSpot = false; tap = null; setTimeout(() => $("#sheet").classList.remove("collapsed"), 450); save(); render(); focusId("stitle"); return;
   }
   const f0 = id && S.furniture.find(x => x.id === id);
@@ -829,6 +835,7 @@ svg.addEventListener("pointerdown", e => {
   if (type === "vert") drag = { kind: "vert", i: +id };
   else if (type === "resize" && f0) drag = { kind: "resize", f: f0, cx: f0.x + f0.w / 2, cy: f0.y + f0.h / 2 };
   else if (type === "rotate" && f0) drag = { kind: "rotate", f: f0 };
+  else if (type === "sresize") { const q = S.spots.find(x => x.id === id); if (q) drag = { kind: "sresize", q }; }
   else if (type === "furn" && mode === "layout") { sel = { type: "furn", id }; drag = { kind: "move", f: f0, dx: p.x - f0.x, dy: p.y - f0.y }; renderPanel(); }
   else if (type === "pile" && mode === "piles") { const q = S.piles.find(x => x.id === id); drag = { kind: "pile", q, dx: p.x - q.x, dy: p.y - q.y }; }
   else if (type === "spot" && mode === "spots") { const q = S.spots.find(x => x.id === id); const sp0 = spotPos(q); drag = { kind: "spot", q, dx: p.x - sp0.x, dy: p.y - sp0.y }; }
@@ -863,6 +870,7 @@ svg.addEventListener("pointermove", e => {
     const m = Math.round(a / 45) * 45; if (Math.abs(a - m) < 6) a = m;
     f.rot = ((Math.round(a / 5) * 5) % 360 + 360) % 360;
   }
+  if (drag.kind === "sresize") { drag.q.w = Math.max(100, snap(2 * Math.abs(p.x - drag.q.x))); drag.q.h = Math.max(100, snap(2 * Math.abs(p.y - drag.q.y))); }
   if (drag.kind === "vert") { const v = S.room.pts[drag.i]; v.x = Math.round(outU(p.x)); v.y = Math.round(outU(p.y)); }
   if (drag.kind === "pile") { if (!tap.moved) return; drag.q.x = snap(p.x - drag.dx); drag.q.y = snap(p.y - drag.dy); }
   if (drag.kind === "spot") { if (!tap.moved) return; drag.q.furnId = null; drag.q.x = p.x - drag.dx; drag.q.y = p.y - drag.dy; }
@@ -884,13 +892,13 @@ function endPointer(e) {
     if (d.kind === "resize") f.mag = { x: f.x, y: f.y, rot: f.rot || 0 };
     else if (d.kind === "move" || d.kind === "rotate") { mag0 = { f, x: f.x, y: f.y, rot: f.rot || 0 }; f.x = m.x; f.y = m.y; f.rot = m.rot; } }
   if (d && d.kind === "spot" && t.moved) { attachSpot(d.q); save(); renderPanel(); renderMap(); }
-  else if (d && (d.kind === "move" || d.kind === "resize" || d.kind === "rotate" || d.kind === "vert" || (d.kind === "pile" && t.moved))) {
+  else if (d && (d.kind === "move" || d.kind === "resize" || d.kind === "rotate" || d.kind === "vert" || d.kind === "sresize" || (d.kind === "pile" && t.moved))) {
     if (d.f && lvl(d.f) === "on") attachRider(d.f, d.kind !== "move");
     save(); renderPanel();
   }
   if (d && dragBefore) {
     const nm = d.f ? d.f.name : d.q ? (d.q.name || spotName(d.q)) : "";
-    pushUndo({ move: "Moved ", resize: "Resized ", rotate: "Turned ", pile: "Moved pile ", spot: "Moved area ", vert: "Moved a corner" }[d.kind] + nm, dragBefore);
+    pushUndo({ move: "Moved ", resize: "Resized ", rotate: "Turned ", pile: "Moved pile ", spot: "Moved area ", sresize: "Resized area ", vert: "Moved a corner" }[d.kind] + nm, dragBefore);
   }
   dragBefore = null;
   if (mag0) magSpring(mag0);
@@ -1180,6 +1188,8 @@ function spotsPanel() {
     <label>What is this area?<input id="stitle" data-f="stitle" value="${esc(sp.title)}" placeholder="Under the bed"></label>
     <label>Note<textarea class="short" data-f="snote" placeholder="Dust bunnies live here. Needs the long hose.">${esc(sp.note)}</textarea></label>
     <div class="hint" style="margin:6px 0 4px">Color</div><div class="row">${PALETTE.map(c => `<span class="chip" data-act="areaCol" data-c="${c}" style="border-color:${c};background:${sp.color === c ? c : c + "22"};min-width:26px;height:26px;padding:0"></span>`).join("")}<span class="chip" data-act="areaCol" data-c="">none</span></div>
+    <div class="hint" style="margin:10px 0 4px">Shape</div><div class="row"><span class="chip ${sp.w ? "on" : ""}" data-act="areaShape" data-v="region">▭ Region of floor</span><span class="chip ${sp.w ? "" : "on"}" data-act="areaShape" data-v="pin">📍 Pin on a spot</span></div>
+    ${sp.w ? `<div class="two"><label>Width (in)<input type="number" inputmode="decimal" data-f="aw" value="${Math.round(sp.w / 10)}"></label><label>Depth (in)<input type="number" inputmode="decimal" data-f="ah" value="${Math.round(sp.h / 10)}"></label></div><p class="hint" style="margin:0 0 6px">Drag the gold dot on the map to stretch it. A region sits under the furniture, so "under the bed" works.</p>` : ""}
     <p class="hint" style="margin:0 0 6px">${pinned ? "Stuck to: <b>" + esc(pinned.name) + "</b>" : "On the floor (not stuck to a piece)"} · drag the pin on the map to move it</p>
     <div class="hint" style="margin:12px 0 2px"><b>Quests</b></div>
     ${sp.actions.map(a => `<div class="act"><span class="ic">${kindOf(a).icon}</span>
@@ -1272,6 +1282,7 @@ $("#panel").addEventListener("click", e => {
     const rest = S.layouts.filter(l => l.id !== S.layoutId); S.layouts = rest; S.layoutId = rest[0].id; S.furniture = rest[0].furniture; S.prevId = null; sel = null; save(); render(); return;
   }
   if (act === "addFridge") { const bx = roomBox(), f = fridgeF(Math.round((bx.x + bx.w / 2 - 88) / 10) * 10, Math.round((bx.y + bx.h / 2 - 92) / 10) * 10); S.furniture.push(f); sel = { type: "furn", id: f.id }; }
+  if (act === "areaShape" && sp) { if (b.dataset.v === "region") { const p0 = spotPos(sp); sp.w = sp.w || 600; sp.h = sp.h || 400; sp.furnId = null; sp.x = p0.x; sp.y = p0.y; } else { delete sp.w; delete sp.h; attachSpot(sp); } }
   if (act === "areaCol" && sp) { if (b.dataset.c) sp.color = b.dataset.c; else delete sp.color; }
   if (act === "areaQuest" && sp) { tkDraft = tkNew(); tkDraft.type = "fresh"; tkDraft.areaId = sp.id; tkAdd = true; tkEdit = null; setSide(true); renderTasks(); return; }
   if (act === "mkCont" && fu) fu.cont = mkCont();
@@ -1377,6 +1388,8 @@ $("#panel").addEventListener("change", e => {
   else if (f === "fmag") { const F = S.furniture.find(x => x.id === sel.id); if (e.target.checked) F.mag = { x: F.x, y: F.y, rot: F.rot || 0 }; else delete F.mag; }
   else if (f === "ihome") { const it = S.items.find(i => i.id === id); it.homeId = v || null; }
   else if (f === "hfurn") homeOf(id).furnId = v || null;
+  else if (f === "aw" && sp) sp.w = Math.max(100, Math.round((+v || 60) * 10));
+  else if (f === "ah" && sp) sp.h = Math.max(100, Math.round((+v || 40) * 10));
   else if (f === "aevery" && sp) { const a = sp.actions.find(x => x.id === id); if (a) { a.every = +v; if (a.every) a.done = false; } }
   else return;
   save(); render();
@@ -2162,7 +2175,7 @@ function ctxPanelAct(type, id, md, act) { sel = { type, id }; mode = md; menu = 
 function ctxTask(fid) { tkDraft = tkNew(); if (fid) { tkDraft.type = "fresh"; tkDraft.furnId = fid; } tkAdd = true; tkEdit = null; setSide(true); renderTasks(); }
 function ctxAddFurn(p, ty) { ctxEdit("Add furniture", () => { const f = { id: uid(), name: ty === "large" ? "New large item" : "New furniture", x: snap(p.x - 150), y: snap(p.y - 150), w: 300, h: 300, shape: "rect", kind: "furn", type: ty, rot: 0, face: 0, locked: false, ht: ty === "large" ? 36 : 30, z: 0, level: "floor", onId: null, odx: 0, ody: 0, orot: 0 }; S.furniture.push(f); sel = { type: "furn", id: f.id }; mode = "layout"; }); ctxOpenSheet(); }
 function ctxAddPile(p) { ctxEdit("Add pile", () => { const q = { id: uid(), name: "New pile", x: snap(p.x), y: snap(p.y) }; S.piles.push(q); sel = { type: "pile", id: q.id }; mode = "piles"; }); ctxOpenSheet(); focusId("pname"); }
-function ctxAddSpot(p) { ctxEdit("Add area", () => { const q = { id: uid(), title: "", note: "", x: snap(p.x), y: snap(p.y), furnId: null, dx: 0, dy: 0, actions: [] }; attachSpot(q); S.spots.push(q); sel = { type: "spot", id: q.id }; mode = "spots"; }); ctxOpenSheet(); focusId("stitle"); }
+function ctxAddSpot(p) { ctxEdit("Add area", () => { const q = { id: uid(), title: "", note: "", x: snap(p.x), y: snap(p.y), w: 600, h: 400, furnId: null, dx: 0, dy: 0, actions: [] }; attachSpot(q); S.spots.push(q); sel = { type: "spot", id: q.id }; mode = "spots"; }); ctxOpenSheet(); focusId("stitle"); }
 function ctxSections(cands, p) {
   const secs = [];
   cands.slice(0, 3).forEach(c => {
@@ -2187,8 +2200,8 @@ document.addEventListener("pointerdown", e => { if ($("#ctx").classList.contains
 document.addEventListener("keydown", e => { if (e.key === "Escape") ctxClose(); });
 svg.addEventListener("contextmenu", e => {
   e.preventDefault(); if (!SYS.rightClick || !S.room) return;
-  const cands = []; document.elementsFromPoint(e.clientX, e.clientY).forEach(n => { const q = n.closest && n.closest("[data-t]"), ty = q && q.dataset.t; if ((ty === "pile" || ty === "spot" || ty === "furn") && !cands.some(c => c.type === ty && c.id === q.dataset.id)) cands.push({ type: ty, id: q.dataset.id }); });
-  cands.sort((a, b) => (a.type === "furn") - (b.type === "furn")); ctxOpen(e.clientX, e.clientY, cands, pt(e));
+  const cands = []; document.elementsFromPoint(e.clientX, e.clientY).forEach(n => { const q = n.closest && n.closest("[data-t]"), ty = q && q.dataset.t; if ((ty === "pile" || ty === "spot" || ty === "furn") && !cands.some(c => c.type === ty && c.id === q.dataset.id)) cands.push({ type: ty, reg: q.dataset.reg === "1", id: q.dataset.id }); });
+  cands.sort((a, b) => (a.reg ? 2 : a.type === "furn" ? 1 : 0) - (b.reg ? 2 : b.type === "furn" ? 1 : 0)); ctxOpen(e.clientX, e.clientY, cands, pt(e));
 });
 /* two fingers tap = undo, three fingers tap = redo (like Procreate) */
 const tf = { pos: new Map(), n: 0, t: 0, moved: false };

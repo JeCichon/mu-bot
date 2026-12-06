@@ -87,3 +87,9 @@ Notes
 - Quests: a "keeps fresh" quest can live on a piece OR an area; area panel has "+ A repeating quest for this area".
 - Quests bar now has "In your areas": every due job inside an area with Done ✓ in place (this is the first fold of Clean into Quests).
 - STILL TO DO for step 2: areas as drawn regions (rect/free shape, under furniture), Homes unified with areas, sort-in-place on piles, retire the Clean/Sort tabs into Arrange/Play, quest visibility (private/shared) + shared quest list.
+
+## v0.29 — Areas as regions (2026-12-06)
+- Areas can be a **region of floor** (rectangle, default 60 x 40 in, color-tinted, dashed edge, name in the corner) drawn UNDER the furniture, or the old **pin**. New areas are regions; existing ones stay pins until switched (Shape chips in the area panel; width/depth in inches; gold dot on the map to stretch).
+- Tapping bare floor inside a region selects it; furniture and piles on top win first, taps cycle down to the region. Regions never stick to a piece.
+- Region color follows its worst repeating quest (blue → red, blinks overdue) like pins do.
+- Open question for Justin: Homes vs Areas — keep separate, but let an area be *named a home* (flag on the area; the home list then includes it). Not built yet.
