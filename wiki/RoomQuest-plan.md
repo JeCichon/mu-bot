@@ -77,3 +77,13 @@ Notes
 - Ownership: "Who owns it?" picker (nobody / me / members who have signed in). Owned pieces are visible to everyone, locked for everyone else; edits/deletes by others are discarded on save. Walls stay admin-only on the house map (wall edits inside a visit are not saved).
 - Old "Edit what's in the room" fixture editor retired (t34's fixture-edit steps no longer apply).
 - Next: step 2 — Areas + Quests.
+
+## v0.27 — magnets (2026-12-05)
+- "🧲 Magnet" per piece (panel checkbox or right-click): remembers position + direction; dragging stretches (rubber-band, capped ~7 in) and it springs back on release. Turn/flip buttons re-anchor it; resizing re-anchors. Works inside shared rooms (stored with the piece).
+
+## v0.28 — Areas & Quests, first pass (2026-12-05)
+- Words: Spots → Areas, Tasks/Jobs → Quests everywhere users see them (data keys unchanged: S.spots, S.tasks).
+- Areas: color picker, name shown under the pin on the map, ring takes the color of its worst repeating quest and blinks when overdue.
+- Quests: a "keeps fresh" quest can live on a piece OR an area; area panel has "+ A repeating quest for this area".
+- Quests bar now has "In your areas": every due job inside an area with Done ✓ in place (this is the first fold of Clean into Quests).
+- STILL TO DO for step 2: areas as drawn regions (rect/free shape, under furniture), Homes unified with areas, sort-in-place on piles, retire the Clean/Sort tabs into Arrange/Play, quest visibility (private/shared) + shared quest list.
