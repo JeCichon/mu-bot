@@ -93,3 +93,8 @@ Notes
 - Tapping bare floor inside a region selects it; furniture and piles on top win first, taps cycle down to the region. Regions never stick to a piece.
 - Region color follows its worst repeating quest (blue → red, blinks overdue) like pins do.
 - Open question for Justin: Homes vs Areas — keep separate, but let an area be *named a home* (flag on the area; the home list then includes it). Not built yet.
+
+## v0.30 — areas can be homes; sort at the pile (2026-12-06)
+- Area panel: "🏠 This area is a home". Creates a home linked to the area (S.homes entry with areaId; area.home = id); name and color follow the area; a count badge sits on the area (region corner / pin); "Lives here" lists what's put away there. Removing the area retires the home (its items go back to unsorted). Area-homes appear in every home list (Sort, Clean trips, pile items).
+- Sorting at the pile: each thing in a pile shows one-tap home chips (tap again to clear; "Not sure" too) — no trip to the Sort tab. Sort and Clean tabs still exist, untouched.
+- Not yet: homes inside shared rooms (the bathroom) don't persist — default homes only; area-homes there need the shared store to carry homes. Sort/Clean tabs not yet retired into Arrange/Play.

@@ -274,7 +274,7 @@ details.inside summary{cursor:pointer;color:var(--mute);font-size:13px}
 <div class="dlgback" id="syncdlg"><div class="dlg" role="dialog" aria-label="Sync" id="syncbody"></div></div>
 
 <script>
-const APP_VERSION = "0.29", APP_DATE = "2026-12-06";   // bump this every time the app changes — it shows next to the name so you can tell which copy a device is running
+const APP_VERSION = "0.30", APP_DATE = "2026-12-06";   // bump this every time the app changes — it shows next to the name so you can tell which copy a device is running
 "use strict";
 const KEY = "roomquest.v1";
 const $ = s => document.querySelector(s);
@@ -363,8 +363,9 @@ function defaults() {
 }
 let S = (() => { try { const r = localStorage.getItem(KEY); if (r) return JSON.parse(r); } catch (e) {} return defaults(); })();
 function syncLayout() { const L = S.layouts && S.layouts.find(l => l.id === S.layoutId); if (L) L.furniture = S.furniture; }
+const syncAreaHomes = () => { (S.spots || []).forEach(sp => { if (!sp.home) return; const h = S.homes.find(x => x.id === sp.home); if (!h) { delete sp.home; return; } h.name = sp.title || "Untitled area"; if (sp.color) h.color = sp.color; }); };
 let onSaved = null, VISIT = null;                  // VISIT: you are standing inside a shared room — your own room is set aside until you leave
-function save() { if (VISIT) { visitDirty(); return; } syncLayout(); try { const c = { ...S }; delete c.furniture; localStorage.setItem(KEY, JSON.stringify(c)); } catch (e) {} if (onSaved) onSaved(); }
+function save() { syncAreaHomes(); if (VISIT) { visitDirty(); return; } syncLayout(); try { const c = { ...S }; delete c.furniture; localStorage.setItem(KEY, JSON.stringify(c)); } catch (e) {} if (onSaved) onSaved(); }
 function migrate() {
   if (!S.tasks) S.tasks = [];
   if (!S.layouts) { S.layouts = [{ id: uid(), name: "Current room", furniture: S.furniture }]; S.layoutId = S.layouts[0].id; }
@@ -710,6 +711,10 @@ function renderMap() {
   const tg = $("#tags"); tg.innerHTML = "";
   const stack = {};
   S.homes.forEach(h => {
+    if (h.areaId) { const sp = S.spots.find(x => x.id === h.areaId); if (!sp) return; const active = !hl || hl.id === h.id, count = pending().filter(i => i.homeId === h.id).length, c = sp.w ? { x: sp.x + sp.w / 2 - 34 * bu, y: sp.y - sp.h / 2 + 34 * bu } : spotPos(sp);
+      if (sp.w) el("rect", { x: sp.x - sp.w / 2 - 4, y: sp.y - sp.h / 2 - 4, width: sp.w + 8, height: sp.h + 8, rx: 16, fill: "none", stroke: h.color, "stroke-width": hl && hl.id === h.id ? 12 : 5, opacity: active ? .9 : .2 }, tg);
+      el("circle", { cx: c.x, cy: c.y, r: 24 * bu, fill: h.color, opacity: active ? 1 : .25 }, tg);
+      const t = el("text", { x: c.x, y: c.y + 9 * bu, "text-anchor": "middle", fill: "#10121a", "font-size": 26 * bu, "font-weight": 700, "font-family": "system-ui" }, tg); t.textContent = count; return; }
     const f = S.furniture.find(x => x.id === h.furnId);
     if (!f) return;
     const n = stack[f.id] = (stack[f.id] || 0) + 1;
@@ -1099,7 +1104,7 @@ function insideList(id) {
 function layoutPanel() {
   const f = sel && sel.type === "furn" && S.furniture.find(x => x.id === sel.id);
   const here = f ? S.homes.filter(h => h.furnId === f.id) : [];
-  const off = S.homes.filter(h => !S.furniture.some(x => x.id === h.furnId));
+  const off = S.homes.filter(h => !h.areaId && !S.furniture.some(x => x.id === h.furnId));
   const placeable = S.furniture.filter(x => x.kind !== "post" && x.kind !== "window");
   const dis = f && f.locked ? "disabled" : "";
   const canLevel = f && f.kind !== "post" && f.kind !== "window";
@@ -1171,10 +1176,10 @@ function pilesPanel() {
     <label>Everything in this pile — one per line
       <textarea id="dump" placeholder="blue hoodie&#10;phone charger&#10;receipt from…&#10;that weird cable"></textarea></label>
     <div class="row"><button class="primary" data-act="unpack">Unpack these</button><button class="small danger" data-act="delPile">Remove pile</button></div>
-    <div class="list">${items.map(i => `<div class="item"><span class="sw" style="background:${(homeOf(i.homeId) || {}).color || "#cdd3e6"}"></span>
+    <div class="list">${items.map(i => `<div class="item" style="flex-wrap:wrap"><span class="sw" style="background:${(homeOf(i.homeId) || {}).color || "#cdd3e6"}"></span>
       <input type="text" data-f="iname" data-id="${i.id}" value="${esc(i.name)}">
-      <select data-f="ihome" data-id="${i.id}">${homeOptions(i.homeId)}</select>
-      <button class="small danger" data-act="delI" data-id="${i.id}">✕</button></div>`).join("")}</div>
+      <button class="small danger" data-act="delI" data-id="${i.id}">✕</button>
+      <div class="homes" style="flex-basis:100%;margin-top:4px">${S.homes.filter(h => !h.special).map(h => `<button data-act="ihome" data-id="${i.id}" data-h="${h.id}" style="background:${h.color};${i.homeId === h.id ? "outline:3px solid #ebe7de" : "opacity:.55"}">${esc(h.name)}</button>`).join("")}<button class="idk" data-act="ihome" data-id="${i.id}" data-h="idk" style="${i.homeId === "idk" ? "outline:3px solid #ebe7de" : "opacity:.55"}">Not sure</button></div></div>`).join("")}</div>
   </div>` : `<p class="hint dim">${S.piles.length ? "Pick a pile above." : "No piles yet."}</p>`}`;
 }
 function spotsPanel() {
@@ -1188,6 +1193,8 @@ function spotsPanel() {
     <label>What is this area?<input id="stitle" data-f="stitle" value="${esc(sp.title)}" placeholder="Under the bed"></label>
     <label>Note<textarea class="short" data-f="snote" placeholder="Dust bunnies live here. Needs the long hose.">${esc(sp.note)}</textarea></label>
     <div class="hint" style="margin:6px 0 4px">Color</div><div class="row">${PALETTE.map(c => `<span class="chip" data-act="areaCol" data-c="${c}" style="border-color:${c};background:${sp.color === c ? c : c + "22"};min-width:26px;height:26px;padding:0"></span>`).join("")}<span class="chip" data-act="areaCol" data-c="">none</span></div>
+    <label class="chk"><input type="checkbox" data-f="ahome" ${sp.home ? "checked" : ""}> 🏠 This area is a home — things can be sent here when you sort</label>
+    ${sp.home ? `<div class="hint" style="margin:2px 0 0"><b>Lives here</b> · ${pending().filter(i => i.homeId === sp.home).length} waiting to come</div>${insideList(sp.home)}` : ""}
     <div class="hint" style="margin:10px 0 4px">Shape</div><div class="row"><span class="chip ${sp.w ? "on" : ""}" data-act="areaShape" data-v="region">▭ Region of floor</span><span class="chip ${sp.w ? "" : "on"}" data-act="areaShape" data-v="pin">📍 Pin on a spot</span></div>
     ${sp.w ? `<div class="two"><label>Width (in)<input type="number" inputmode="decimal" data-f="aw" value="${Math.round(sp.w / 10)}"></label><label>Depth (in)<input type="number" inputmode="decimal" data-f="ah" value="${Math.round(sp.h / 10)}"></label></div><p class="hint" style="margin:0 0 6px">Drag the gold dot on the map to stretch it. A region sits under the furniture, so "under the bed" works.</p>` : ""}
     <p class="hint" style="margin:0 0 6px">${pinned ? "Stuck to: <b>" + esc(pinned.name) + "</b>" : "On the floor (not stuck to a piece)"} · drag the pin on the map to move it</p>
@@ -1282,6 +1289,7 @@ $("#panel").addEventListener("click", e => {
     const rest = S.layouts.filter(l => l.id !== S.layoutId); S.layouts = rest; S.layoutId = rest[0].id; S.furniture = rest[0].furniture; S.prevId = null; sel = null; save(); render(); return;
   }
   if (act === "addFridge") { const bx = roomBox(), f = fridgeF(Math.round((bx.x + bx.w / 2 - 88) / 10) * 10, Math.round((bx.y + bx.h / 2 - 92) / 10) * 10); S.furniture.push(f); sel = { type: "furn", id: f.id }; }
+  if ((act === "delSpot" || act === "ctxdelspot") && sp && sp.home) { S.items.forEach(i => { if (i.homeId === sp.home) i.homeId = null; }); S.homes = S.homes.filter(h => h.id !== sp.home); }
   if (act === "areaShape" && sp) { if (b.dataset.v === "region") { const p0 = spotPos(sp); sp.w = sp.w || 600; sp.h = sp.h || 400; sp.furnId = null; sp.x = p0.x; sp.y = p0.y; } else { delete sp.w; delete sp.h; attachSpot(sp); } }
   if (act === "areaCol" && sp) { if (b.dataset.c) sp.color = b.dataset.c; else delete sp.color; }
   if (act === "areaQuest" && sp) { tkDraft = tkNew(); tkDraft.type = "fresh"; tkDraft.areaId = sp.id; tkAdd = true; tkEdit = null; setSide(true); renderTasks(); return; }
@@ -1328,6 +1336,7 @@ $("#panel").addEventListener("click", e => {
   if (act === "adone") { doAction(b.dataset.spot, id); }
   if (act === "choredone") { doAction(b.dataset.spot, id); }
   if (act === "kind") { cleanKind = cleanKind === id ? null : id; cleanHome = null; flash = ""; }
+  if (act === "ihome") { const it = S.items.find(x => x.id === id); if (it) it.homeId = it.homeId === b.dataset.h ? null : b.dataset.h; }
   if (act === "home") { const cur = sortQueue()[0]; if (cur) { cur.homeId = id; delete skips[cur.id]; } const nx = sortQueue()[0]; sel = nx ? { type: "pile", id: nx.pileId } : sel; }
   if (act === "skip") { const cur = sortQueue()[0]; if (cur) skips[cur.id] = (skips[cur.id] || 0) + 1; const nx = sortQueue()[0]; if (nx) sel = { type: "pile", id: nx.pileId }; }
   if (act === "revisit") { revisit = true; S.items.forEach(i => { if (i.homeId === "idk") i.homeId = null; }); revisit = false; const nx = sortQueue()[0]; if (nx) sel = { type: "pile", id: nx.pileId }; }
@@ -1388,6 +1397,8 @@ $("#panel").addEventListener("change", e => {
   else if (f === "fmag") { const F = S.furniture.find(x => x.id === sel.id); if (e.target.checked) F.mag = { x: F.x, y: F.y, rot: F.rot || 0 }; else delete F.mag; }
   else if (f === "ihome") { const it = S.items.find(i => i.id === id); it.homeId = v || null; }
   else if (f === "hfurn") homeOf(id).furnId = v || null;
+  else if (f === "ahome" && sp) { if (e.target.checked) { const h = { id: "ah" + uid(), name: sp.title || "Untitled area", color: sp.color || nextColor(), furnId: null, areaId: sp.id }; S.homes.splice(S.homes.length - 1, 0, h); sp.home = h.id; }
+    else { S.items.forEach(i => { if (i.homeId === sp.home) i.homeId = null; }); S.homes = S.homes.filter(h => h.id !== sp.home); delete sp.home; } }
   else if (f === "aw" && sp) sp.w = Math.max(100, Math.round((+v || 60) * 10));
   else if (f === "ah" && sp) sp.h = Math.max(100, Math.round((+v || 40) * 10));
   else if (f === "aevery" && sp) { const a = sp.actions.find(x => x.id === id); if (a) { a.every = +v; if (a.every) a.done = false; } }
@@ -2184,7 +2195,7 @@ function ctxSections(cands, p) {
     if (c.type === "pile") { const q = S.piles.find(x => x.id === c.id); if (!q) return;
       secs.push({ title: "📦 " + (q.name || "Pile"), items: [["Edit this pile", () => ctxSelect("pile", q.id, "piles")], ["Remove pile", () => ctxPanelAct("pile", q.id, "piles", "delPile"), 1]] }); }
     if (c.type === "spot") { const q = S.spots.find(x => x.id === c.id); if (!q) return;
-      secs.push({ title: "📍 " + (q.title || spotName(q)), items: [["Edit this area", () => ctxSelect("spot", q.id, "spots")], ["Remove spot", () => ctxPanelAct("spot", q.id, "spots", "delSpot"), 1]] }); }
+      secs.push({ title: "📍 " + (q.title || spotName(q)), items: [["Edit this area", () => ctxSelect("spot", q.id, "spots")], ["Remove area", () => ctxPanelAct("spot", q.id, "spots", "delSpot"), 1]] }); }
   });
   secs.push({ title: cands.length ? "Add here" : "Here", items: [["Add furniture", () => ctxAddFurn(p, "furniture")], ["Add a large item", () => ctxAddFurn(p, "large")], ["Add a mini fridge", () => ctxEdit("Add mini fridge", () => { const f = fridgeF(snap(p.x - 88), snap(p.y - 92)); S.furniture.push(f); sel = { type: "furn", id: f.id }; mode = "layout"; })], ["Add a pile", () => ctxAddPile(p)], ["Add an area", () => ctxAddSpot(p)], ["Add a task", () => ctxTask(null)]] });
   return secs;
