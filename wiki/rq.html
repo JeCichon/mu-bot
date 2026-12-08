@@ -95,6 +95,9 @@ input[type=color]{width:38px;height:34px;padding:2px;flex:none}
 #ctx button:hover,#ctx button:active{background:#ffffff14}#ctx button.d{color:#e5707e}#ctx hr{border:0;border-top:1px solid #ffffff1c;margin:4px 6px}
 #toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:96;background:#000d;color:#fff;padding:9px 16px;border-radius:20px;font-size:14px;display:none;pointer-events:none}
 body.calm .tblink{animation:none}
+.hsw{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;margin:8px 0 0;padding:14px 16px;border:0;border-radius:14px;color:#10121a;font-weight:700;font-size:17px;cursor:pointer;text-align:left}.hsw small{font-weight:600;opacity:.75;font-size:13px}.hsw.open{border-bottom-left-radius:4px;border-bottom-right-radius:4px}
+.hbox{border:3px solid;border-top:0;border-radius:0 0 14px 14px;padding:8px 10px 10px;background:#0f1117}.hbox h4{margin:10px 0 4px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;opacity:.75}
+.hrow{display:flex;gap:8px;align-items:center;padding:7px 9px;border-radius:10px;margin:4px 0;cursor:pointer}.hrow .nm{flex:1;min-width:0}.hrow small{display:block;opacity:.7;font-size:12px}.hrow.in{background:#ffffff0a}.hrow.on{outline:2px solid #f2b84b}
 .fgw{display:grid;grid-template-columns:1fr 150px;gap:10px;align-items:start}@media(max-width:560px){.fgw{grid-template-columns:1fr 118px}}
 .fgbody,.fgdoor{border:4px solid var(--fc,#f2a7c3);padding:6px;display:flex;flex-direction:column;gap:6px;background:#0f1117}.fgbody{border-radius:16px 16px 10px 10px}.fgdoor{border-radius:10px;border-left-style:dashed}
 .fgs{border:1px solid #ffffff24;border-radius:8px;padding:6px;background:#ffffff08}.fgs.fz{background:#9fd8ff14;border-color:#9fd8ff66}
@@ -274,7 +277,7 @@ details.inside summary{cursor:pointer;color:var(--mute);font-size:13px}
 <div class="dlgback" id="syncdlg"><div class="dlg" role="dialog" aria-label="Sync" id="syncbody"></div></div>
 
 <script>
-const APP_VERSION = "0.30", APP_DATE = "2026-12-06";   // bump this every time the app changes — it shows next to the name so you can tell which copy a device is running
+const APP_VERSION = "0.31", APP_DATE = "2026-12-08";   // bump this every time the app changes — it shows next to the name so you can tell which copy a device is running
 "use strict";
 const KEY = "roomquest.v1";
 const $ = s => document.querySelector(s);
@@ -495,7 +498,7 @@ let placing = false;            // next map tap drops a new pile
 let placingSpot = false;        // next map tap drops a new spot
 let revisit = false;
 let skips = {};
-let cleanHome = null;
+let cleanHome = null, sortHome = null, hiItem = null, hiSticky = false;      // sortHome: the home opened in the Sort tab; hiItem: the thing you are pointing at in a list
 let cleanKind = null;
 let flash = "";
 let menu = null;                // {type:'pile'|'spot', id}  the floating menu
@@ -657,7 +660,7 @@ function renderMap() {
   drawWalls();
   renderGhost(u);
   const fg = $("#furn"); fg.innerHTML = "";
-  const hl = mode === "clean" && cleanHome ? homeOf(cleanHome) : null;
+  const tripId = mode === "clean" && cleanHome ? cleanHome : mode === "sort" && sortHome ? sortHome : null, hl = tripId ? homeOf(tripId) : null;
   const hlKind = mode === "clean" && cleanKind ? cleanKind : null;
   drawOrder().forEach(f => {
     const cx = f.x + f.w / 2, cy = f.y + f.h / 2, lv = lvl(f);
@@ -752,14 +755,15 @@ function renderMap() {
     }
     items.forEach(it => {
       const h = homeOf(it.homeId), c = h ? h.color : "#cdd3e6";
-      const dim = mode === "clean" && cleanHome && it.homeId !== cleanHome || hlKind;
-      const hot = mode === "clean" && cleanHome && it.homeId === cleanHome;
-      const d = el("circle", { cx: pos[it.id].x, cy: pos[it.id].y, r: (hot ? 17 : 13) * u, fill: c, stroke: "#0009", "stroke-width": 3, opacity: dim ? .15 : 1 }, g);
+      const pointed = hiItem === it.id, dim = !pointed && (tripId && it.homeId !== tripId || hlKind || (hiItem && mode === "sort"));
+      const hot = pointed || (tripId && it.homeId === tripId);
+      const d = el("circle", { cx: pos[it.id].x, cy: pos[it.id].y, r: (pointed ? 24 : hot ? 17 : 13) * u, fill: c, stroke: pointed ? "#f2b84b" : "#0009", "stroke-width": 3, opacity: dim ? .15 : 1 }, g);
       if (hot) d.setAttribute("class", "pulse");
       const tt = el("title", {}, d); tt.textContent = it.name + (h ? " → " + h.name : " (no home yet)");
     });
     const nm = el("text", { y: outer + 34 * u, "text-anchor": "middle", fill: "#ebe7de", "font-size": 30 * u, "font-family": "Georgia,serif", stroke: "#0f1117", "stroke-width": 6 * u, "paint-order": "stroke" }, g);
     nm.textContent = p.name + (items.length ? " · " + items.length : "");
+    if (hiItem && items.some(i => i.id === hiItem)) el("circle", { r: outer + 16 * u, fill: "none", stroke: "#f2b84b", "stroke-width": 6, class: "pulse" }, g);
     if (sel && sel.type === "pile" && sel.id === p.id) el("circle", { r: outer + 10 * u, fill: "none", stroke: "#f2b84b", "stroke-width": 4, "stroke-dasharray": "10 8" }, g);
   });
 
@@ -772,7 +776,7 @@ function renderMap() {
     if (isSel && mode === "spots") el("circle", { "data-t": "sresize", "data-id": sp.id, cx: sp.x + sp.w / 2, cy: sp.y + sp.h / 2, r: 20 * u, fill: "#f2b84b", style: "cursor:nwse-resize" }, sg); });
   S.spots.forEach(sp => {
     const p = spotPos(sp), open = sp.actions.filter(actOpen), k = open[0] ? kindOf(open[0]) : null;
-    const hot = hlKind && open.some(a => a.kind === hlKind), dim = (hlKind && !hot) || (mode === "clean" && cleanHome);
+    const hot = hlKind && open.some(a => a.kind === hlKind), dim = (hlKind && !hot) || tripId;
     const g = el("g", { transform: `translate(${p.x} ${p.y})`, "data-t": "spot", "data-id": sp.id, opacity: dim ? .18 : 1, style: mode === "spots" ? "cursor:move" : "cursor:pointer" }, sg);
     const aq = (S.tasks || []).filter(t => t.type === "fresh" && t.areaId === sp.id).sort((a, b) => tkFrac(b) - tkFrac(a))[0];
     const r = 22 * u * (hot ? 1.25 : 1), c = aq ? tkCol(tkFrac(aq)) : sp.color || (k ? k.color : (sp.actions.length ? "#6fcf97" : "#98a0b3"));
@@ -1214,6 +1218,17 @@ function sortQueue() {
   return pending().filter(i => !i.homeId || (revisit && i.homeId === "idk"))
     .sort((a, b) => (skips[a.id] || 0) - (skips[b.id] || 0));
 }
+function homesArchive() {
+  if (sortHome && !homeOf(sortHome)) sortHome = null;
+  return `<h2 style="margin-top:22px">Where things live</h2><p class="hint">Tap a home to see what needs to come here and what's already inside. Point at a thing to find it on the map.</p>` + S.homes.map(h => {
+    const need = pending().filter(i => i.homeId === h.id), inn = insideOf(h.id), open = sortHome === h.id, f = S.furniture.find(x => x.id === h.furnId), ar = h.areaId && S.spots.find(x => x.id === h.areaId);
+    const where = f ? "on " + f.name : ar ? "area" : "";
+    const row = (i, cls, btn) => `<div class="hrow ${cls} ${hiItem === i.id ? "on" : ""}" data-hi="${i.id}" ${cls === "need" ? `style="background:${h.color}33;border-left:4px solid ${h.color}"` : ""}><div class="nm">${esc(i.name)}<small>${cls === "need" ? "in " + esc((S.piles.find(p => p.id === i.pileId) || {}).name || "a pile") : "put away"}</small></div>${btn}</div>`;
+    return `<button class="hsw ${open ? "open" : ""}" data-act="sorthome" data-id="${h.id}" style="background:${h.color}">${esc(h.name)}<small>${need.length} to bring · ${inn.length} inside${where ? " · " + esc(where) : ""}</small></button>` +
+      (open ? `<div class="hbox" style="border-color:${h.color}"><h4>Needs to come here · ${need.length}</h4>${need.map(i => row(i, "need", `<button class="small primary" data-act="done" data-id="${i.id}">Put away ✓</button>`)).join("") || `<p class="hint" style="margin:2px 0">Nothing waiting.</p>`}
+        <h4>Inside · ${inn.length}</h4>${inn.map(i => row(i, "in", `<button class="small" data-act="takeout" data-id="${i.id}">Take out</button>`)).join("") || `<p class="hint" style="margin:2px 0">Nothing put away here yet.</p>`}</div>` : "");
+  }).join("");
+}
 function sortPanel() {
   const q = sortQueue(), cur = q[0], total = pending().length, homed = pending().filter(i => i.homeId && i.homeId !== "idk").length;
   const idk = pending().filter(i => i.homeId === "idk").length;
@@ -1232,7 +1247,7 @@ function sortPanel() {
       ${idk ? `<p class="hint">${idk} thing${idk > 1 ? "s are" : " is"} waiting on the “not sure yet” shelf.</p><button data-act="revisit">Look at those now</button>` :
       `<p class="hint">Head to <b>Clean</b> and start a trip.</p>`}</div>`;
   }
-  return `<h2>Sort quest</h2><p class="hint">One thing at a time. Pick its home, or say you're not sure — both are fine answers.</p>${body}`;
+  return `<h2>Sort quest</h2><p class="hint">One thing at a time. Pick its home, or say you're not sure — both are fine answers.</p>${body}${homesArchive()}`;
 }
 function cleanPanel() {
   const homes = S.homes.filter(h => pending().some(i => i.homeId === h.id));
@@ -1340,6 +1355,7 @@ $("#panel").addEventListener("click", e => {
   if (act === "home") { const cur = sortQueue()[0]; if (cur) { cur.homeId = id; delete skips[cur.id]; } const nx = sortQueue()[0]; sel = nx ? { type: "pile", id: nx.pileId } : sel; }
   if (act === "skip") { const cur = sortQueue()[0]; if (cur) skips[cur.id] = (skips[cur.id] || 0) + 1; const nx = sortQueue()[0]; if (nx) sel = { type: "pile", id: nx.pileId }; }
   if (act === "revisit") { revisit = true; S.items.forEach(i => { if (i.homeId === "idk") i.homeId = null; }); revisit = false; const nx = sortQueue()[0]; if (nx) sel = { type: "pile", id: nx.pileId }; }
+  if (act === "sorthome") { sortHome = sortHome === id ? null : id; hiItem = null; hiSticky = false; }
   if (act === "trip") { cleanHome = cleanHome === id ? null : id; cleanKind = null; flash = ""; }
   if (act === "done") {
     const h = putAway(id);
@@ -2337,6 +2353,13 @@ async function exitVisit() {
 }
 document.addEventListener("click", e => { if (e.target.closest("[data-vis=exit]")) exitVisit(); });
 document.addEventListener("visibilitychange", () => { if (document.hidden && VISIT && VISIT.dirty) visitCommit(); });
+
+
+/* ---------- pointing at a thing in a home's list lights it up on the map ---------- */
+(() => { const pn = $("#panel"), setHi = id => { if (hiItem === id) return; hiItem = id; renderMap(); };
+  pn.addEventListener("mouseover", e => { if (hiSticky) return; const r = e.target.closest("[data-hi]"); setHi(r ? r.dataset.hi : null); });
+  pn.addEventListener("mouseleave", () => { if (!hiSticky) setHi(null); });
+  pn.addEventListener("click", e => { const r = e.target.closest("[data-hi]"); if (!r || e.target.closest("button")) return; if (hiSticky && hiItem === r.dataset.hi) { hiSticky = false; hiItem = null; } else { hiSticky = true; hiItem = r.dataset.hi; } renderPanel(); renderMap(); }); })();
 
 /* ---------- wiring: the House chip, the bar, and switching the stage between the room and the house ---------- */
 const renderBarRoom = renderBar; renderBar = function () {

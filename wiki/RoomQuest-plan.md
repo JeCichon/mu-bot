@@ -98,3 +98,8 @@ Notes
 - Area panel: "🏠 This area is a home". Creates a home linked to the area (S.homes entry with areaId; area.home = id); name and color follow the area; a count badge sits on the area (region corner / pin); "Lives here" lists what's put away there. Removing the area retires the home (its items go back to unsorted). Area-homes appear in every home list (Sort, Clean trips, pile items).
 - Sorting at the pile: each thing in a pile shows one-tap home chips (tap again to clear; "Not sure" too) — no trip to the Sort tab. Sort and Clean tabs still exist, untouched.
 - Not yet: homes inside shared rooms (the bathroom) don't persist — default homes only; area-homes there need the shared store to carry homes. Sort/Clean tabs not yet retired into Arrange/Play.
+
+## v0.31 — Sort becomes "where things live" (2026-12-08)
+- Sort tab keeps the one-at-a-time sort quest on top; below it, **Where things live**: every home is a big color swatch ("3 to bring · 5 inside · on Shelf unit"). Tap one to open it: **Needs to come here** (things still in piles — raised to the top, tinted with the home's color, with Put away ✓) and **Inside** (put away, Take out).
+- Pointing at a thing (hover; tap on touch to keep it lit) highlights the thing and its pile on the map; opening a home dims everything not headed there and highlights its furniture/area.
+- Clean tab left as is (home trips + chores). Idea for later: once this feels right, fold home trips out of Clean and leave Clean for chores/quests.
