@@ -95,6 +95,13 @@ input[type=color]{width:38px;height:34px;padding:2px;flex:none}
 #ctx button:hover,#ctx button:active{background:#ffffff14}#ctx button.d{color:#e5707e}#ctx hr{border:0;border-top:1px solid #ffffff1c;margin:4px 6px}
 #toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:96;background:#000d;color:#fff;padding:9px 16px;border-radius:20px;font-size:14px;display:none;pointer-events:none}
 body.calm .tblink{animation:none}
+#cal{position:absolute;top:10px;left:10px;z-index:6;display:none;width:min(304px,calc(100% - 20px));max-height:calc(100% - 20px);overflow:auto;background:#161922f4;border:1px solid #2b303d;border-radius:16px;padding:10px;box-shadow:0 8px 28px #0008;font-size:13px}
+#cal.pill{width:auto;padding:0;border-radius:20px;overflow:visible}.calpill{background:transparent;border:0;color:#ebe7de;padding:8px 14px;font-size:14px;cursor:pointer}.calbadge{background:#ef6a5a;color:#10121a;border-radius:9px;padding:1px 6px;font-weight:700;font-size:12px;margin-left:4px}
+.calhead{display:flex;align-items:center;gap:6px;margin-bottom:8px}.calhead b{flex:1;text-align:center;font-family:Georgia,serif;font-size:15px}.calhead button{background:#ffffff10;border:0;color:inherit;border-radius:8px;padding:4px 9px;cursor:pointer}
+.calgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}.calgrid .w{font-size:10px;opacity:.55;padding:2px 0}.cald{position:relative;height:36px;background:transparent;border:0;border-radius:8px;color:inherit;cursor:pointer;font-size:13px}.cald:hover{background:#ffffff10}.cald.sel{background:#f2b84b33;outline:1px solid #f2b84b}.cald.today{font-weight:700;color:#f2b84b}.cald.dim{opacity:.3}
+.cald .dots{position:absolute;left:0;right:0;bottom:3px;display:flex;justify-content:center;gap:2px}.cald .dots i{width:5px;height:5px;border-radius:50%;display:block}
+.calday h4{margin:10px 0 4px;font-size:13px}.calrow{display:flex;gap:7px;align-items:flex-start;padding:5px 7px;border-radius:8px;background:#ffffff08;margin:3px 0}.calrow.late{background:#ef6a5a22}.calrow .x{margin-left:auto;background:transparent;border:0;color:inherit;opacity:.5;cursor:pointer}
+#cal input[type=text]{width:100%;margin:4px 0}.calnote{border-top:1px solid #2b303d;margin-top:10px;padding-top:6px}.calnote .nb{display:flex;gap:6px;align-items:flex-start;padding:4px 0}.calnote .nb span.t{flex:1;min-width:0}
 .hsw{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;margin:8px 0 0;padding:14px 16px;border:0;border-radius:14px;color:#10121a;font-weight:700;font-size:17px;cursor:pointer;text-align:left}.hsw small{font-weight:600;opacity:.75;font-size:13px}.hsw.open{border-bottom-left-radius:4px;border-bottom-right-radius:4px}
 .hbox{border:3px solid;border-top:0;border-radius:0 0 14px 14px;padding:8px 10px 10px;background:#0f1117}.hbox h4{margin:10px 0 4px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;opacity:.75}
 .hrow{display:flex;gap:8px;align-items:center;padding:7px 9px;border-radius:10px;margin:4px 0;cursor:pointer}.hrow .nm{flex:1;min-width:0}.hrow small{display:block;opacity:.7;font-size:12px}.hrow.in{background:#ffffff0a}.hrow.on{outline:2px solid #f2b84b}
@@ -247,6 +254,7 @@ details.inside summary{cursor:pointer;color:var(--mute);font-size:13px}
       </svg>
       <svg id="side" xmlns="http://www.w3.org/2000/svg"></svg>
       <svg id="iso" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div id="cal"></div>
       <svg id="house" xmlns="http://www.w3.org/2000/svg"></svg>
       <div class="viewsw" id="viewsw"><div class="seg">
         <button data-view="top" class="on">Top</button><button data-view="front">Front</button><button data-view="right">Right</button><button data-view="back">Back</button><button data-view="left">Left</button><button data-view="iso">3D</button>
@@ -277,7 +285,7 @@ details.inside summary{cursor:pointer;color:var(--mute);font-size:13px}
 <div class="dlgback" id="syncdlg"><div class="dlg" role="dialog" aria-label="Sync" id="syncbody"></div></div>
 
 <script>
-const APP_VERSION = "0.32", APP_DATE = "2026-12-08";   // bump this every time the app changes — it shows next to the name so you can tell which copy a device is running
+const APP_VERSION = "0.34", APP_DATE = "2026-12-09";   // bump this every time the app changes — it shows next to the name so you can tell which copy a device is running
 "use strict";
 const KEY = "roomquest.v1";
 const $ = s => document.querySelector(s);
@@ -362,7 +370,7 @@ function defaults() {
     { id: "donate", name: "Donate", color: "#f2b84b", furnId: null },
     { id: "trash",  name: "Trash",  color: "#e5707e", furnId: null },
     { id: "idk",    name: "Not sure yet", color: "#8a8f9c", furnId: null, special: true },
-  ], piles: [], items: [], spots: [], log: [], tasks: [], stock: [] };
+  ], piles: [], items: [], spots: [], log: [], tasks: [], stock: [], cal: { events: [], notes: {} } };
 }
 let S = (() => { try { const r = localStorage.getItem(KEY); if (r) return JSON.parse(r); } catch (e) {} return defaults(); })();
 function syncLayout() { const L = S.layouts && S.layouts.find(l => l.id === S.layoutId); if (L) L.furniture = S.furniture; }
@@ -371,6 +379,7 @@ let onSaved = null, VISIT = null;                  // VISIT: you are standing in
 function save() { syncAreaHomes(); if (VISIT) { visitDirty(); return; } syncLayout(); try { const c = { ...S }; delete c.furniture; localStorage.setItem(KEY, JSON.stringify(c)); } catch (e) {} if (onSaved) onSaved(); }
 function migrate() {
   if (!S.tasks) S.tasks = [];
+  if (!S.cal) S.cal = { events: [], notes: {} };
   if (!S.layouts) { S.layouts = [{ id: uid(), name: "Current room", furniture: S.furniture }]; S.layoutId = S.layouts[0].id; }
   const L = S.layouts.find(l => l.id === S.layoutId) || S.layouts[0]; S.layoutId = L.id; S.furniture = L.furniture;
   S.layouts.forEach(l => l.furniture.forEach(f => { if (f.type == null) f.type = "furniture"; if (f.rot == null) f.rot = 0; if (f.face == null) f.face = 0; if (f.locked == null) f.locked = false;
@@ -491,7 +500,7 @@ let setupOpen = false, editWalls = false, viewMode = "top", sConfirm = "", sNote
 const ew = () => !!(S && S.shapeBase);                    // "editing the room shape" lives in the save file, so a reload keeps you in it
 const tplP = { kind: "rect", name: "My room", w: 144, l: 120, cw: 48, cl: 48, nw: 60, nd: 30, no: 40, ceil: 96 };
 let mode = "layout";            // layout | piles | spots | sort | clean
-const SYS_DEF = { rightClick: true, hold: true, holdMs: 500, floorTap: false, twoUndo: true, threeRedo: true, calm: false, tasksBtn: true };   // Systems settings: saved on THIS device only
+const SYS_DEF = { rightClick: true, hold: true, holdMs: 500, floorTap: false, twoUndo: true, threeRedo: true, calm: false, tasksBtn: true, calOn: true, calQuests: true, calFood: true, calAreas: true, calEvents: true };   // Systems settings: saved on THIS device only
 let SYS = (() => { try { return { ...SYS_DEF, ...JSON.parse(localStorage.getItem("roomquest.sys") || "{}") }; } catch (_) { return { ...SYS_DEF }; } })();
 let sel = null;                 // {type:'furn'|'pile'|'spot', id}
 let placing = false;            // next map tap drops a new pile
@@ -1081,7 +1090,7 @@ function roomCard() {
     <div class="row"><button class="small" data-act="addopen" data-type="door">+ Door</button><button class="small" data-act="addopen" data-type="window">+ Window</button></div>
   </div>`;
 }
-const TABS = [["layout","Room"],["piles","Piles"],["spots","Areas"],["sort","Homes"],["clean","Clean"]];
+const TABS = [["layout","Room"],["piles","Piles"],["spots","Areas"],["sort","Homes"]];
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-sedit]"); if (!b || !S.room) return; const a = b.dataset.sedit; sNote = "";
   if (a === "start") { S.shapeBase = JSON.stringify(S.room); sConfirm = ""; }
@@ -2152,7 +2161,8 @@ $("#panel").addEventListener("change", e => { const k = e.target.dataset && e.ta
 
 /* ---------- Systems (gestures + menus, per device) and the right-click / touch-and-hold menu ---------- */
 const sysSave = () => { try { localStorage.setItem("roomquest.sys", JSON.stringify(SYS)); } catch (_) {} };
-function sysApply() { document.body.classList.toggle("calm", !!SYS.calm); const tb = $("#tasksBtn"); if (tb) tb.style.display = SYS.tasksBtn ? "" : "none"; try { if (!SYS.tasksBtn && sideOpen) setSide(false); } catch (_) {} }
+function sysApply() {
+  try { calRender(true); } catch (_) {} document.body.classList.toggle("calm", !!SYS.calm); const tb = $("#tasksBtn"); if (tb) tb.style.display = SYS.tasksBtn ? "" : "none"; try { if (!SYS.tasksBtn && sideOpen) setSide(false); } catch (_) {} }
 function sysRender() {
   const row = (k, t, d) => `<label class="chk" style="display:flex;gap:10px;align-items:flex-start;margin:12px 0"><input type="checkbox" data-sys="${k}" ${SYS[k] ? "checked" : ""} style="margin-top:3px"><span><b>${t}</b><br><span class="hint" style="margin:0">${d}</span></span></label>`;
   $("#sysbody").innerHTML = `<h2 style="margin:0 0 4px">⚙ Systems</h2><p class="hint" style="margin:0 0 6px">These settings live on <b>this device</b>, so your iPad, phone and computer can each be different.</p>
@@ -2164,6 +2174,12 @@ function sysRender() {
     <div class="hint" style="margin:14px 0 0"><b>GESTURES</b> (touch screens)</div>
     ${row("twoUndo", "Two-finger tap = undo", "Tap the map with two fingers at once, quickly, without moving.")}
     ${row("threeRedo", "Three-finger tap = redo", "Same idea with three fingers.")}
+    <div class="hint" style="margin:14px 0 0"><b>CALENDAR</b></div>
+    ${row("calOn", "Show the calendar", "A month in the top-left corner of the map, with a private notepad for each day.")}
+    ${row("calQuests", "Quest dates", "Quests with a due date, and repeating quests on the day they need doing.")}
+    ${row("calAreas", "Area jobs", "Repeating jobs inside your areas.")}
+    ${row("calFood", "Food dates", "The day each thing in a fridge should be used by.")}
+    ${row("calEvents", "Plain events", "Anything you type onto a day yourself.")}
     <div class="hint" style="margin:14px 0 0"><b>DISPLAY</b></div>
     ${row("calm", "Calm colors (no blinking)", "Tasks that are overdue stay solid red instead of blinking.")}
     ${row("tasksBtn", "Show the Quests button", "Turn this off to keep the top bar simple.")}
@@ -2357,6 +2373,64 @@ function addHomeItems(hid, text) {
 }
 $("#panel").addEventListener("keydown", e => { const n = e.target.closest && e.target.closest("[data-hadd]"); if (!n) return; if (e.key === "Enter") { e.preventDefault(); addHomeItems(n.dataset.hadd, n.value); } else if (e.key === "Escape") { homeAdd = null; renderPanel(); } });
 $("#panel").addEventListener("paste", e => { const n = e.target.closest && e.target.closest("[data-hadd]"); if (!n) return; const t = (e.clipboardData || window.clipboardData).getData("text"); if (/\n/.test(t)) { e.preventDefault(); addHomeItems(n.dataset.hadd, n.value + t); } });
+
+
+/* ---------- calendar: quests, food dates and plain events on a month; a private notepad for each day ---------- */
+const ymd = t => { const d = new Date(t); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+const CAL_KEY = "roomquest.cal", MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+let calOpen = (() => { try { const v = localStorage.getItem(CAL_KEY); return v === null ? innerWidth >= 900 : v === "1"; } catch (_) { return innerWidth >= 900; } })();
+let calM = (() => { const d = new Date(); return { y: d.getFullYear(), m: d.getMonth() }; })(), calSel = ymd(Date.now()), calNotes = false;
+function calCollect() {
+  const map = {}, today = ymd(Date.now()), add = (d, it) => { (map[d] = map[d] || []).push(it); }, cl = t => { const d = ymd(t); return d < today ? today : d; };
+  if (SYS.calQuests) (S.tasks || []).forEach(t => { if (t.type === "fresh") { const due = tkLast(t) + (t.redDays || 7) * DAY; add(cl(due), { k: "quest", c: "#f2b84b", icon: "♻", text: t.name + " needs doing", late: due < Date.now() }); } else if (!t.done && t.due) add(t.due < today ? today : t.due, { k: "quest", c: "#f2b84b", icon: "☐", text: t.name, late: t.due < today }); });
+  if (SYS.calFood) (S.stock || []).forEach(i => add(cl(i.exp), { k: "food", c: "#6fcf97", icon: "🧊", text: i.name + " — use by", late: i.exp < Date.now() }));
+  if (SYS.calAreas) (S.spots || []).forEach(sp => sp.actions.forEach(a => { if (!a.done && a.every && a.last) { const due = a.last + a.every * DAY; add(cl(due), { k: "area", c: "#b08cf0", icon: kindOf(a).icon, text: actName(a) + " · " + spotName(sp), late: due < Date.now() }); } }));
+  if (SYS.calEvents) ((S.cal && S.cal.events) || []).forEach(e => add(e.date, { k: "event", c: "#8aa4ff", icon: "•", text: e.text, id: e.id }));
+  return { map, today };
+}
+function calRender(force) {
+  const box = $("#cal"); if (!box) return;
+  if (!SYS.calOn || VISIT || !S || !S.tasks) { box.style.display = "none"; return; }
+  if (!force && box.contains(document.activeElement) && document.activeElement.tagName === "INPUT") return;
+  if (!S.cal) S.cal = { events: [], notes: {} }; box.style.display = "block";
+  const { map, today } = calCollect(), lateN2 = (map[today] || []).filter(x => x.late).length;
+  if (!calOpen) { box.className = "pill"; box.innerHTML = `<button class="calpill" data-cal="open">📅 ${MONTHS[new Date().getMonth()].slice(0, 3)} ${new Date().getDate()}${lateN2 ? `<span class="calbadge">${lateN2}</span>` : ""}</button>`; return; }
+  box.className = "";
+  const { y, m } = calM, first = new Date(y, m, 1).getDay(), dim = new Date(y, m + 1, 0).getDate(), notes = S.cal.notes;
+  let cells = ["S", "M", "T", "W", "T", "F", "S"].map(w => `<div class="w">${w}</div>`).join("") + "<span></span>".repeat(first);
+  for (let d = 1; d <= dim; d++) { const ds = y + "-" + String(m + 1).padStart(2, "0") + "-" + String(d).padStart(2, "0"), its = map[ds] || [], cols = [...new Set(its.map(i => i.late ? "#ef6a5a" : i.c))].slice(0, 3); if ((notes[ds] || []).length) cols.push("#ebe7de");
+    cells += `<button class="cald ${ds === calSel ? "sel" : ""} ${ds === today ? "today" : ""}" data-cal="day" data-d="${ds}">${d}<span class="dots">${cols.slice(0, 4).map(c => `<i style="background:${c}"></i>`).join("")}</span></button>`; }
+  const sd = new Date(calSel + "T12:00:00"), items = map[calSel] || [], nb = notes[calSel] || [];
+  box.innerHTML = `<div class="calhead"><button data-cal="prev" aria-label="Previous month">‹</button><b>${MONTHS[m]} ${y}</b><button data-cal="next" aria-label="Next month">›</button><button data-cal="today">Today</button><button data-cal="close" aria-label="Close">✕</button></div>
+    <div class="calgrid">${cells}</div>
+    <div class="calday"><h4>${sd.toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" })}</h4>
+      ${items.map(i => `<div class="calrow ${i.late ? "late" : ""}"><span>${i.icon}</span><span>${esc(i.text)}${i.late ? ` <small style="opacity:.7">· overdue</small>` : ""}</span>${i.id ? `<button class="x" data-cal="delev" data-id="${i.id}" aria-label="Remove">✕</button>` : ""}</div>`).join("") || `<p class="hint" style="margin:2px 0">Nothing planned.</p>`}
+      <input type="text" id="calev" autocomplete="off" placeholder="Add something to this day — Enter">
+    </div>
+    <div class="calnote"><button class="small" data-cal="notes">📝 Notepad ${calNotes ? "▴" : "▾"}${nb.length ? ` · ${nb.length}` : ""}</button>
+      ${calNotes ? `<p class="hint" style="margin:6px 0 2px">Only you see this. Each thought is a bullet; turn any one into a quest.</p>` + nb.map(n => `<div class="nb"><span>•</span><span class="t">${esc(n.text)}</span>${n.qid ? `<span title="It's a quest now">📌</span>` : `<button class="small" data-cal="n2q" data-id="${n.id}">→ Quest</button>`}<button class="x" style="background:transparent;border:0;color:inherit;opacity:.5;cursor:pointer" data-cal="delnote" data-id="${n.id}" aria-label="Remove">✕</button></div>`).join("") + `<input type="text" id="calnote" autocomplete="off" placeholder="Write a thought — Enter makes a bullet">` : ""}
+    </div>`;
+}
+function calDo(fn, label) { const b4 = snapshot(); fn(); pushUndo(label, b4); save(); calRender(true); renderTasks && renderTasks(); }
+$("#cal").addEventListener("click", e => {
+  const b = e.target.closest("[data-cal]"); if (!b) return; const a = b.dataset.cal, id = b.dataset.id;
+  if (a === "open" || a === "close") { calOpen = a === "open"; try { localStorage.setItem(CAL_KEY, calOpen ? "1" : "0"); } catch (_) {} }
+  else if (a === "prev") { calM = calM.m ? { y: calM.y, m: calM.m - 1 } : { y: calM.y - 1, m: 11 }; }
+  else if (a === "next") { calM = calM.m < 11 ? { y: calM.y, m: calM.m + 1 } : { y: calM.y + 1, m: 0 }; }
+  else if (a === "today") { const d = new Date(); calM = { y: d.getFullYear(), m: d.getMonth() }; calSel = ymd(d); }
+  else if (a === "day") calSel = b.dataset.d;
+  else if (a === "notes") { calNotes = !calNotes; calRender(true); if (calNotes) setTimeout(() => focusId("calnote"), 50); return; }
+  else if (a === "delev") return calDo(() => { S.cal.events = S.cal.events.filter(x => x.id !== id); }, "Remove event");
+  else if (a === "delnote") return calDo(() => { S.cal.notes[calSel] = (S.cal.notes[calSel] || []).filter(x => x.id !== id); if (!S.cal.notes[calSel].length) delete S.cal.notes[calSel]; }, "Remove note");
+  else if (a === "n2q") return calDo(() => { const n = (S.cal.notes[calSel] || []).find(x => x.id === id); if (!n) return; const q = { id: uid(), name: n.text, type: "check", createdAt: Date.now(), goalMin: 0, spentMin: 0, done: false, due: calSel }; S.tasks.push(q); n.qid = q.id; }, "Note → quest");
+  calRender(true);
+});
+$("#cal").addEventListener("keydown", e => { if (e.key !== "Enter") return; const t = e.target, v = (t.value || "").trim(); if (!v) return;
+  if (t.id === "calev") { e.preventDefault(); calDo(() => { S.cal.events.push({ id: uid(), date: calSel, text: v, vis: "private" }); }, "Add event"); setTimeout(() => focusId("calev"), 30); }
+  else if (t.id === "calnote") { e.preventDefault(); calDo(() => { const l = S.cal.notes[calSel] = S.cal.notes[calSel] || []; if (l.length < 40) l.push({ id: uid(), text: v }); }, "Add note"); setTimeout(() => focusId("calnote"), 30); } });
+["pointerdown", "touchstart", "touchend", "wheel", "contextmenu", "dblclick"].forEach(t => $("#cal").addEventListener(t, e => e.stopPropagation(), { passive: true }));
+{ const _render = render; render = function () { _render.apply(this, arguments); calRender(); }; }
+calRender();
 
 /* ---------- wiring: the House chip, the bar, and switching the stage between the room and the house ---------- */
 const renderBarRoom = renderBar; renderBar = function () {
@@ -2726,7 +2800,8 @@ function tkForm(editing) {
       ${editing ? "" : `<label>Last done (days ago — 0 means just now)<input type="number" inputmode="decimal" data-tkf="lastAgo" value="${d.lastAgo}"></label>`}
       <label>Show its color on a piece in your room<select data-tkf="furnId"><option value="">— nothing yet —</option>${fl.map(x => `<option value="${x.id}" ${d.furnId === x.id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label>
       <label>…or on an area of your room<select data-tkf="areaId"><option value="">— none —</option>${S.spots.map(x => `<option value="${x.id}" ${d.areaId === x.id ? "selected" : ""}>${esc(spotName(x))}</option>`).join("")}</select></label>`
-    : `<label>Time goal in minutes (optional — like 120 for two hours)<input type="number" inputmode="decimal" data-tkf="goalMin" value="${d.goalMin}"></label>`}
+    : `<label>Time goal in minutes (optional — like 120 for two hours)<input type="number" inputmode="decimal" data-tkf="goalMin" value="${d.goalMin}"></label>
+      <label>Due date (optional — it shows on the calendar)<input type="date" data-tkf="due" value="${d.due || ""}"></label>`}
     <div class="row" style="margin-top:10px"><button class="primary" data-tk="save">${editing ? "Save" : "Add quest"}</button><button class="small" data-tk="cancel">Cancel</button></div></div>`;
 }
 function renderTasks() {
@@ -2755,13 +2830,13 @@ function tkAct(b) {
   if (a === "add") { tkAdd = true; tkEdit = null; tkDraft = tkNew(); }
   else if (a === "cancel") { tkAdd = false; tkEdit = null; tkDraft = null; }
   else if (a === "type") { if (tkDraft) tkDraft.type = b.dataset.v; }
-  else if (a === "edit" && t) { tkEdit = t.id; tkAdd = false; tkDraft = { name: t.name, type: t.type, redDays: t.redDays || 7, lastAgo: 0, furnId: t.furnId || "", areaId: t.areaId || "", goalMin: t.goalMin || "" }; }
+  else if (a === "edit" && t) { tkEdit = t.id; tkAdd = false; tkDraft = { name: t.name, type: t.type, redDays: t.redDays || 7, lastAgo: 0, furnId: t.furnId || "", areaId: t.areaId || "", goalMin: t.goalMin || "", due: t.due || "" }; }
   else if (a === "save" && tkDraft) {
     const d = tkDraft, nm = (d.name || "").trim(); if (!nm) { $("#tkbody").querySelector("[data-tkf=name]").focus(); return; }
-    if (tkEdit) { const x = T.find(y => y.id === tkEdit); if (x) { x.name = nm; if (x.type === "fresh") { x.redDays = Math.max(.1, +d.redDays || 7); x.furnId = d.furnId || ""; x.areaId = d.areaId || ""; } else x.goalMin = Math.max(0, +d.goalMin || 0); } pushUndo("Edit quest", b4); }
+    if (tkEdit) { const x = T.find(y => y.id === tkEdit); if (x) { x.name = nm; if (x.type === "fresh") { x.redDays = Math.max(.1, +d.redDays || 7); x.furnId = d.furnId || ""; x.areaId = d.areaId || ""; } else { x.goalMin = Math.max(0, +d.goalMin || 0); x.due = d.due || ""; } } pushUndo("Edit quest", b4); }
     else {
       const now = Date.now(), n = { id: uid(), name: nm, type: d.type, createdAt: now };
-      if (d.type === "fresh") { n.redDays = Math.max(.1, +d.redDays || 7); n.furnId = d.furnId || ""; n.areaId = d.areaId || ""; n.log = [{ t: now - Math.max(0, +d.lastAgo || 0) * 864e5, by: auth ? auth.email : "" }]; } else { n.goalMin = Math.max(0, +d.goalMin || 0); n.spentMin = 0; n.done = false; }
+      if (d.type === "fresh") { n.redDays = Math.max(.1, +d.redDays || 7); n.furnId = d.furnId || ""; n.areaId = d.areaId || ""; n.log = [{ t: now - Math.max(0, +d.lastAgo || 0) * 864e5, by: auth ? auth.email : "" }]; } else { n.goalMin = Math.max(0, +d.goalMin || 0); n.spentMin = 0; n.done = false; n.due = d.due || ""; }
       T.push(n); pushUndo("Add quest", b4);
     }
     tkAdd = false; tkEdit = null; tkDraft = null; save();

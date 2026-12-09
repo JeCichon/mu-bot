@@ -108,3 +108,8 @@ Notes
 - Sort tab renamed **Homes**; the one-at-a-time sort quest card is gone. Unsorted things get a grey "No home yet" swatch with one-tap home chips.
 - Each home's **Inside** section has "＋ Add items": type a thing, Enter adds it and the box is ready for the next line (multi-line paste works too; Esc/Done closes). Items go straight in as put away (no pile). Undoable. Hook for the book scanner later: scanned books add to a home the same way.
 - LATER (Justin's wishlist, "spreadsheet hub"): sort homes/lists by most full, most empty, or manual (drag to reorder); level bars that start small and grow as they fill; more spreadsheet-like columns on the Homes tab.
+
+## v0.33 – v0.34
+- **v0.33** — Clean tab retired (Homes + pile sorting cover it). Tabs: Room · Piles · Areas · Homes.
+- **v0.34 — Calendar (private, local).** Floating month in the top-left of the map (collapses to a pill with an overdue badge). Shows quest due dates (repeating quests land on the day they need doing, check quests get an optional *Due date*), area jobs, fridge use-by dates, and plain events you type onto a day. Per-day private notepad: Enter makes a bullet, "→ Quest" turns it into a dated quest. Systems → CALENDAR toggles each source. Stored in `S.cal`.
+- Next: quest privacy / shared quests (needs household-level storage), Google Calendar read-only link, weighing pace.
