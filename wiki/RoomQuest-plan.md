@@ -103,3 +103,8 @@ Notes
 - Sort tab keeps the one-at-a-time sort quest on top; below it, **Where things live**: every home is a big color swatch ("3 to bring · 5 inside · on Shelf unit"). Tap one to open it: **Needs to come here** (things still in piles — raised to the top, tinted with the home's color, with Put away ✓) and **Inside** (put away, Take out).
 - Pointing at a thing (hover; tap on touch to keep it lit) highlights the thing and its pile on the map; opening a home dims everything not headed there and highlights its furniture/area.
 - Clean tab left as is (home trips + chores). Idea for later: once this feels right, fold home trips out of Clean and leave Clean for chores/quests.
+
+## v0.32 — Homes tab (2026-12-08)
+- Sort tab renamed **Homes**; the one-at-a-time sort quest card is gone. Unsorted things get a grey "No home yet" swatch with one-tap home chips.
+- Each home's **Inside** section has "＋ Add items": type a thing, Enter adds it and the box is ready for the next line (multi-line paste works too; Esc/Done closes). Items go straight in as put away (no pile). Undoable. Hook for the book scanner later: scanned books add to a home the same way.
+- LATER (Justin's wishlist, "spreadsheet hub"): sort homes/lists by most full, most empty, or manual (drag to reorder); level bars that start small and grow as they fill; more spreadsheet-like columns on the Homes tab.

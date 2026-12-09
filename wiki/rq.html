@@ -277,7 +277,7 @@ details.inside summary{cursor:pointer;color:var(--mute);font-size:13px}
 <div class="dlgback" id="syncdlg"><div class="dlg" role="dialog" aria-label="Sync" id="syncbody"></div></div>
 
 <script>
-const APP_VERSION = "0.31", APP_DATE = "2026-12-08";   // bump this every time the app changes — it shows next to the name so you can tell which copy a device is running
+const APP_VERSION = "0.32", APP_DATE = "2026-12-08";   // bump this every time the app changes — it shows next to the name so you can tell which copy a device is running
 "use strict";
 const KEY = "roomquest.v1";
 const $ = s => document.querySelector(s);
@@ -498,7 +498,7 @@ let placing = false;            // next map tap drops a new pile
 let placingSpot = false;        // next map tap drops a new spot
 let revisit = false;
 let skips = {};
-let cleanHome = null, sortHome = null, hiItem = null, hiSticky = false;      // sortHome: the home opened in the Sort tab; hiItem: the thing you are pointing at in a list
+let homeAdd = null, cleanHome = null, sortHome = null, hiItem = null, hiSticky = false;      // sortHome: the home opened in the Sort tab; hiItem: the thing you are pointing at in a list
 let cleanKind = null;
 let flash = "";
 let menu = null;                // {type:'pile'|'spot', id}  the floating menu
@@ -1081,7 +1081,7 @@ function roomCard() {
     <div class="row"><button class="small" data-act="addopen" data-type="door">+ Door</button><button class="small" data-act="addopen" data-type="window">+ Window</button></div>
   </div>`;
 }
-const TABS = [["layout","Room"],["piles","Piles"],["spots","Areas"],["sort","Sort"],["clean","Clean"]];
+const TABS = [["layout","Room"],["piles","Piles"],["spots","Areas"],["sort","Homes"],["clean","Clean"]];
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-sedit]"); if (!b || !S.room) return; const a = b.dataset.sedit; sNote = "";
   if (a === "start") { S.shapeBase = JSON.stringify(S.room); sConfirm = ""; }
@@ -1219,35 +1219,22 @@ function sortQueue() {
     .sort((a, b) => (skips[a.id] || 0) - (skips[b.id] || 0));
 }
 function homesArchive() {
-  if (sortHome && !homeOf(sortHome)) sortHome = null;
-  return `<h2 style="margin-top:22px">Where things live</h2><p class="hint">Tap a home to see what needs to come here and what's already inside. Point at a thing to find it on the map.</p>` + S.homes.map(h => {
+  if (sortHome && sortHome !== "__none" && !homeOf(sortHome)) sortHome = null;
+  const none = { id: "__none", name: "No home yet", color: "#8a8f9c" }, noneN = pending().filter(i => !i.homeId).length;
+  return (noneN ? (() => { const open = sortHome === "__none", chips = i => `<div class="homes" style="flex-basis:100%;margin-top:4px">${S.homes.filter(h => !h.special).map(h => `<button data-act="ihome" data-id="${i.id}" data-h="${h.id}" style="background:${h.color};opacity:.7">${esc(h.name)}</button>`).join("")}<button class="idk" data-act="ihome" data-id="${i.id}" data-h="idk" style="opacity:.7">Not sure</button></div>`;
+    return `<button class="hsw ${open ? "open" : ""}" data-act="sorthome" data-id="__none" style="background:${none.color}">${none.name}<small>${noneN} waiting to be sorted</small></button>` + (open ? `<div class="hbox" style="border-color:${none.color}">${pending().filter(i => !i.homeId).map(i => `<div class="hrow in ${hiItem === i.id ? "on" : ""}" data-hi="${i.id}" style="flex-wrap:wrap"><div class="nm">${esc(i.name)}<small>in ${esc((S.piles.find(p => p.id === i.pileId) || {}).name || "a pile")}</small></div>${chips(i)}</div>`).join("")}</div>` : ""); })() : "") + S.homes.map(h => {
     const need = pending().filter(i => i.homeId === h.id), inn = insideOf(h.id), open = sortHome === h.id, f = S.furniture.find(x => x.id === h.furnId), ar = h.areaId && S.spots.find(x => x.id === h.areaId);
     const where = f ? "on " + f.name : ar ? "area" : "";
-    const row = (i, cls, btn) => `<div class="hrow ${cls} ${hiItem === i.id ? "on" : ""}" data-hi="${i.id}" ${cls === "need" ? `style="background:${h.color}33;border-left:4px solid ${h.color}"` : ""}><div class="nm">${esc(i.name)}<small>${cls === "need" ? "in " + esc((S.piles.find(p => p.id === i.pileId) || {}).name || "a pile") : "put away"}</small></div>${btn}</div>`;
+    const row = (i, cls, btn) => `<div class="hrow ${cls} ${hiItem === i.id ? "on" : ""}" data-hi="${i.id}" ${cls === "need" ? `style="background:${h.color}33;border-left:4px solid ${h.color}"` : ""}><div class="nm">${esc(i.name)}<small>${cls === "need" ? "in " + esc((S.piles.find(p => p.id === i.pileId) || {}).name || "no pile") : "put away"}</small></div>${btn}</div>`;
     return `<button class="hsw ${open ? "open" : ""}" data-act="sorthome" data-id="${h.id}" style="background:${h.color}">${esc(h.name)}<small>${need.length} to bring · ${inn.length} inside${where ? " · " + esc(where) : ""}</small></button>` +
       (open ? `<div class="hbox" style="border-color:${h.color}"><h4>Needs to come here · ${need.length}</h4>${need.map(i => row(i, "need", `<button class="small primary" data-act="done" data-id="${i.id}">Put away ✓</button>`)).join("") || `<p class="hint" style="margin:2px 0">Nothing waiting.</p>`}
-        <h4>Inside · ${inn.length}</h4>${inn.map(i => row(i, "in", `<button class="small" data-act="takeout" data-id="${i.id}">Take out</button>`)).join("") || `<p class="hint" style="margin:2px 0">Nothing put away here yet.</p>`}</div>` : "");
+        <h4 style="display:flex;justify-content:space-between;align-items:center"><span>Inside · ${inn.length}</span><button class="small" data-act="haddopen" data-id="${h.id}">${homeAdd === h.id ? "Done" : "＋ Add items"}</button></h4>
+        ${homeAdd === h.id ? `<input id="hadd" data-hadd="${h.id}" autocomplete="off" placeholder="What's already here? Enter adds it, then the next…" style="width:100%;margin:2px 0 6px">` : ""}
+        ${inn.map(i => row(i, "in", `<button class="small" data-act="takeout" data-id="${i.id}">Take out</button>`)).join("") || `<p class="hint" style="margin:2px 0">Nothing put away here yet.</p>`}</div>` : "");
   }).join("");
 }
 function sortPanel() {
-  const q = sortQueue(), cur = q[0], total = pending().length, homed = pending().filter(i => i.homeId && i.homeId !== "idk").length;
-  const idk = pending().filter(i => i.homeId === "idk").length;
-  let body;
-  if (cur) {
-    const pile = S.piles.find(p => p.id === cur.pileId);
-    body = `<div class="card"><div class="hint" style="margin:0">from ${esc(pile ? pile.name : "…")}</div>
-      <div class="big">${esc(cur.name)}</div>
-      <div class="hint" style="margin:0">Where does it live?</div>
-      <div class="homes">${S.homes.filter(h => !h.special).map(h => `<button data-act="home" data-id="${h.id}" style="background:${h.color}">${esc(h.name)}</button>`).join("")}
-      <button class="idk" data-act="home" data-id="idk">Not sure yet</button></div>
-      <button class="small" data-act="skip">Skip for now</button></div>
-      <p class="hint">${q.length} left in the queue · ${homed} of ${total} homed</p>`;
-  } else {
-    body = `<div class="card"><div class="big good">Everything has a name and a spot.</div>
-      ${idk ? `<p class="hint">${idk} thing${idk > 1 ? "s are" : " is"} waiting on the “not sure yet” shelf.</p><button data-act="revisit">Look at those now</button>` :
-      `<p class="hint">Head to <b>Clean</b> and start a trip.</p>`}</div>`;
-  }
-  return `<h2>Sort quest</h2><p class="hint">One thing at a time. Pick its home, or say you're not sure — both are fine answers.</p>${body}${homesArchive()}`;
+  return `<h2>Homes</h2><p class="hint">Where everything lives. Tap a home to see what needs to come here and what's already inside — or add what's there right now.</p>${homesArchive()}`;
 }
 function cleanPanel() {
   const homes = S.homes.filter(h => pending().some(i => i.homeId === h.id));
@@ -1261,7 +1248,7 @@ function cleanPanel() {
   const countOpen = k => S.spots.reduce((n, sp) => n + sp.actions.filter(a => a.kind === k && actOpen(a)).length, 0);
   return `<h2>Clean trips</h2>
   <p class="hint">Pick one color. Gather everything glowing that color, carry it over, tap it off.</p>
-  ${unsorted ? `<p class="hint">${unsorted} thing${unsorted > 1 ? "s haven't" : " hasn't"} been sorted yet — see the Sort tab.</p>` : ""}
+  ${unsorted ? `<p class="hint">${unsorted} thing${unsorted > 1 ? "s haven't" : " hasn't"} been sorted yet — see the Homes tab.</p>` : ""}
   <div class="row">${homes.map(x => `<span class="chip ${cleanHome === x.id ? "on" : ""}" data-act="trip" data-id="${x.id}" style="border-color:${cleanHome === x.id ? "#ebe7de" : x.color}"><span class="sw" style="background:${x.color}"></span>${esc(x.name)} <b>${pending().filter(i => i.homeId === x.id).length}</b></span>`).join("") || `<span class="hint">Nothing is waiting for a trip yet.</span>`}</div>
   <div class="list">${list.map(i => `<div class="cleanrow"><span class="sw" style="background:${h.color}"></span><div class="nm">${esc(i.name)}<small>${esc((S.piles.find(p => p.id === i.pileId) || {}).name || "")}</small></div>
     <button style="background:${h.color};color:#10121a;border:0" data-act="done" data-id="${i.id}">Done</button></div>`).join("")}</div>
@@ -1289,7 +1276,6 @@ $("#tabs").addEventListener("click", e => {
   const b = e.target.closest("[data-tab]"); if (!b) return;
   if (!S.room) return;
   setupOpen = false; mode = b.dataset.tab; placing = false; placingSpot = false; flash = ""; $("#sheet").classList.remove("collapsed");
-  if (mode === "sort") { const c = sortQueue()[0]; if (c) sel = { type: "pile", id: c.pileId }; }
   render();
 });
 $("#grab").addEventListener("click", () => $("#sheet").classList.toggle("collapsed"));
@@ -1355,7 +1341,8 @@ $("#panel").addEventListener("click", e => {
   if (act === "home") { const cur = sortQueue()[0]; if (cur) { cur.homeId = id; delete skips[cur.id]; } const nx = sortQueue()[0]; sel = nx ? { type: "pile", id: nx.pileId } : sel; }
   if (act === "skip") { const cur = sortQueue()[0]; if (cur) skips[cur.id] = (skips[cur.id] || 0) + 1; const nx = sortQueue()[0]; if (nx) sel = { type: "pile", id: nx.pileId }; }
   if (act === "revisit") { revisit = true; S.items.forEach(i => { if (i.homeId === "idk") i.homeId = null; }); revisit = false; const nx = sortQueue()[0]; if (nx) sel = { type: "pile", id: nx.pileId }; }
-  if (act === "sorthome") { sortHome = sortHome === id ? null : id; hiItem = null; hiSticky = false; }
+  if (act === "haddopen") { homeAdd = homeAdd === id ? null : id; if (homeAdd) setTimeout(() => focusId("hadd"), 60); }
+  if (act === "sorthome") { homeAdd = null; sortHome = sortHome === id ? null : id; hiItem = null; hiSticky = false; }
   if (act === "trip") { cleanHome = cleanHome === id ? null : id; cleanKind = null; flash = ""; }
   if (act === "done") {
     const h = putAway(id);
@@ -2360,6 +2347,16 @@ document.addEventListener("visibilitychange", () => { if (document.hidden && VIS
   pn.addEventListener("mouseover", e => { if (hiSticky) return; const r = e.target.closest("[data-hi]"); setHi(r ? r.dataset.hi : null); });
   pn.addEventListener("mouseleave", () => { if (!hiSticky) setHi(null); });
   pn.addEventListener("click", e => { const r = e.target.closest("[data-hi]"); if (!r || e.target.closest("button")) return; if (hiSticky && hiItem === r.dataset.hi) { hiSticky = false; hiItem = null; } else { hiSticky = true; hiItem = r.dataset.hi; } renderPanel(); renderMap(); }); })();
+
+
+/* ---------- add what is already in a home: type, Enter, next line ---------- */
+function addHomeItems(hid, text) {
+  const lines = String(text).split(/\r?\n/).map(x => x.trim()).filter(Boolean), h = homeOf(hid); if (!lines.length || !h) return;
+  const b4 = snapshot(), now = Date.now(); lines.forEach((n, k) => { const it = { id: uid(), pileId: null, name: n, homeId: hid, done: true, doneAt: now + k }; S.items.push(it); S.log.push(it.id); });
+  pushUndo("Added to " + h.name, b4); save(); renderPanel(); renderMap(); focusId("hadd");
+}
+$("#panel").addEventListener("keydown", e => { const n = e.target.closest && e.target.closest("[data-hadd]"); if (!n) return; if (e.key === "Enter") { e.preventDefault(); addHomeItems(n.dataset.hadd, n.value); } else if (e.key === "Escape") { homeAdd = null; renderPanel(); } });
+$("#panel").addEventListener("paste", e => { const n = e.target.closest && e.target.closest("[data-hadd]"); if (!n) return; const t = (e.clipboardData || window.clipboardData).getData("text"); if (/\n/.test(t)) { e.preventDefault(); addHomeItems(n.dataset.hadd, n.value + t); } });
 
 /* ---------- wiring: the House chip, the bar, and switching the stage between the room and the house ---------- */
 const renderBarRoom = renderBar; renderBar = function () {
