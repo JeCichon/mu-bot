@@ -750,7 +750,13 @@ body.nl-dragging,body.nl-dragging *{cursor:ew-resize!important;user-select:none!
 .ctx-vel-num{font-family:'Cinzel',serif;font-size:12px;color:var(--gold);}
 .ctx-vel-row{padding:2px 12px 6px;}
 .ctx-vel-slider{width:100%;accent-color:var(--gold);cursor:pointer;}
-.steps-grid{display:flex;gap:3px;padding:7px 10px;align-items:center;transition:filter .22s,opacity .22s;}
+.steps-grid{display:flex;gap:3px;padding:7px 10px;align-items:center;transition:filter .22s,opacity .22s;position:relative;}
+.len-grip-cell{position:absolute;right:1px;bottom:0;width:14px;height:14px;line-height:14px;text-align:right;font-size:11px;color:rgba(255,255,255,.9);text-shadow:0 0 3px #000;cursor:ew-resize;opacity:0;transition:opacity .1s;z-index:3;}
+.step-cell.filled:hover .len-grip-cell{opacity:.9;}
+.len-tail{position:absolute;height:7px;border-radius:4px;border:1px solid rgba(255,255,255,.6);box-shadow:0 1px 5px rgba(0,0,0,.65);z-index:4;pointer-events:none;box-sizing:border-box;}
+.len-tail .len-grip{position:absolute;right:-4px;top:-5px;width:11px;height:15px;border-radius:3px;background:rgba(255,255,255,.88);border:1px solid rgba(0,0,0,.5);cursor:ew-resize;pointer-events:auto;}
+.len-tail .len-grip:hover{background:#fff;}
+#len-tip{position:fixed;z-index:400;pointer-events:none;background:#0d0a1e;border:1px solid var(--gold);color:var(--gold);border-radius:4px;padding:2px 8px;font-size:12px;display:none;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.7);}
 /* Muted / silenced-by-solo rows: desaturate and darken the step grid */
 .track-row.is-dimmed .steps-grid{filter:saturate(0.08) brightness(0.32);opacity:0.55;}
 .track-row.is-dimmed .track-header{opacity:0.52;transition:opacity .22s;}
@@ -2025,7 +2031,7 @@ async function renderToBuffer(onProgress){
     const end=slot.trimEnd!=null?slot.trimEnd:pat.stepCount;
     for(let rep=0;rep<slot.repeats;rep++){
       for(let step=start;step<end;step++){
-        fireStep(step,currentTime,bpm);
+        fireStep(step,currentTime,bpm,end);
         currentTime+=stepDur;
       }
     }
@@ -3959,6 +3965,28 @@ function setShift(pd,si,v,sc){
   pd.stepShift[si]=v;
 }
 
+// ── Note length (B2): how many steps a card is held. Sparse + opt-in: pd.stepLen only exists once a note has been stretched, and 1 = the
+// old behaviour exactly. Stored per step, so it follows the card (move / copy / paste / shift) like octave and velocity do.
+function stepLenOf(pd,si){const v=pd&&pd.stepLen&&pd.stepLen[si];return v>=1?Math.floor(v):1;}
+function setLen(pd,si,v,sc){
+  v=Math.max(1,Math.floor(v)||1);
+  if(v===1&&!pd.stepLen) return;
+  if(!pd.stepLen) pd.stepLen=new Array(sc||(pd.steps?pd.steps.length:16)).fill(1);
+  pd.stepLen[si]=v;
+}
+// A held length belongs to a note: an emptied step forgets it, and a note can't run past the end of its pattern.
+function lenSanitize(pat){
+  if(!pat||!pat.channelData) return;
+  const sc=pat.stepCount;
+  pat.channelData.forEach(pd=>{
+    if(!pd||!pd.stepLen||!pd.steps) return;
+    for(let i=0;i<pd.stepLen.length;i++){
+      if(pd.steps[i]===null||pd.steps[i]===undefined) pd.stepLen[i]=1;
+      else if(pd.stepLen[i]>sc-i) pd.stepLen[i]=Math.max(1,sc-i);
+    }
+  });
+}
+
 function cardColor(n){const c=BASE_CARDS.find(x=>x.n===n);return c?{r:c.r,g:c.g,b:c.b}:{r:128,g:128,b:128};}
 function panLabel(p){if(Math.abs(p)<0.05) return 'C';return p<0?'L'+Math.round(Math.abs(p)*100):'R'+Math.round(p*100);}
 const WAVES={major:'sine',wands:'triangle',cups:'sine',swords:'sawtooth',disks:'square'};
@@ -4472,7 +4500,8 @@ function copyStepSel(){
       n:pd.steps?.[si]??null,
       oct:pd.stepOctaves?.[si]??0,
       shf:pd.stepShift?.[si]??0,
-      vel:pd.stepVelocities?.[si]??100
+      vel:pd.stepVelocities?.[si]??100,
+      len:stepLenOf(pd,si)
     }))
   };
 }
@@ -4491,6 +4520,7 @@ function pasteStepClipboard(toCi,startSi){
     pd.stepOctaves[dest]=item.oct;
     setShift(pd,dest,item.shf||0,sc);
     pd.stepVelocities[dest]=item.vel;
+    setLen(pd,dest,item.len||1,sc);
   }
   render();saveState();
 }
@@ -4658,6 +4688,7 @@ function dropCard(toCi,toSi,drag){
   toPd.stepOctaves[toSi] =drag.oct;
   setShift(toPd,toSi,drag.shf||0,sc);
   toPd.stepVelocities[toSi]=drag.vel;
+  setLen(toPd,toSi,drag.len||1,sc);
   // Clear source if move (not copy) and not dropping on itself
   if(!drag.copy&&(drag.fromCi!==toCi||drag.fromSi!==toSi)){
     const fromPd=pat.channelData[drag.fromCi];
@@ -4665,6 +4696,7 @@ function dropCard(toCi,toSi,drag){
     if(fromPd.stepOctaves)    fromPd.stepOctaves[drag.fromSi]=0;
     setShift(fromPd,drag.fromSi,0,sc);
     if(fromPd.stepVelocities) fromPd.stepVelocities[drag.fromSi]=100;
+    setLen(fromPd,drag.fromSi,1,sc);
   }
   render();saveState();
 }
@@ -4678,6 +4710,7 @@ function copyChannelCards(ci){
     stepOctaves:[...(pd.stepOctaves||new Array(pat.stepCount).fill(0))],
     stepVelocities:[...(pd.stepVelocities||new Array(pat.stepCount).fill(100))],
     stepShift:[...(pd.stepShift||new Array(pat.stepCount).fill(0))],
+    stepLen:[...(pd.stepLen||new Array(pat.stepCount).fill(1))],
     stepCount:  pat.stepCount
   };
 }
@@ -4696,6 +4729,8 @@ function pasteChannelCards(ci){
   for(let i=0;i<sc;i++) pd.stepVelocities.push(i<src.stepVelocities.length?src.stepVelocities[i]:100);
   pd.stepShift=[];
   for(let i=0;i<sc;i++) pd.stepShift.push((src.stepShift&&i<src.stepShift.length)?src.stepShift[i]:0);
+  pd.stepLen=[];
+  for(let i=0;i<sc;i++) pd.stepLen.push((src.stepLen&&i<src.stepLen.length)?src.stepLen[i]:1);
   render();saveState();
 }
 
@@ -5006,7 +5041,8 @@ function openStepCtxMenu(ti,si,e,kind){
       n:pd.steps[si],
       oct:(pd.stepOctaves&&pd.stepOctaves[si])||0,
       shf:(pd.stepShift&&pd.stepShift[si])||0,
-      vel:(pd.stepVelocities&&pd.stepVelocities[si]!==undefined)?pd.stepVelocities[si]:100
+      vel:(pd.stepVelocities&&pd.stepVelocities[si]!==undefined)?pd.stepVelocities[si]:100,
+      len:stepLenOf(pd,si)
     };});
     if(melodyClipboard) addOpt('Paste',()=>{
       pushHistory();
@@ -5014,6 +5050,7 @@ function openStepCtxMenu(ti,si,e,kind){
       if(!pd.stepOctaves) pd.stepOctaves=new Array(sc).fill(0);
       pd.stepOctaves[si]=melodyClipboard.oct;
       setShift(pd,si,melodyClipboard.shf||0,sc);
+      setLen(pd,si,melodyClipboard.len||1,sc);
       if(!pd.stepVelocities) pd.stepVelocities=new Array(sc).fill(100);
       pd.stepVelocities[si]=melodyClipboard.vel!==undefined?melodyClipboard.vel:100;
       render();saveState();
@@ -5022,6 +5059,7 @@ function openStepCtxMenu(ti,si,e,kind){
       pushHistory();pd.steps[si]=null;
       if(pd.stepOctaves) pd.stepOctaves[si]=0;
       setShift(pd,si,0,sc);
+      setLen(pd,si,1,sc);
       if(pd.stepVelocities) pd.stepVelocities[si]=100;
       render();saveState();
     },true);
@@ -5079,6 +5117,18 @@ function openStepCtxMenu(ti,si,e,kind){
         velPresets.appendChild(b);
       });
       ctxMenuEl.appendChild(velPresets);
+
+      const div3=document.createElement('div');div3.className='ctx-divider';ctxMenuEl.appendChild(div3);
+      const holdLbl=document.createElement('div');holdLbl.className='ctx-oct-lbl';holdLbl.textContent='HOLD (STEPS)';ctxMenuEl.appendChild(holdLbl);
+      const holdRow=document.createElement('div');holdRow.className='ctx-oct-row';
+      const curLen=stepLenOf(pd,si),room=sc-si;
+      [1,2,3,4,6,8].filter(v=>v<=room).forEach(v=>{
+        const b=document.createElement('button');
+        b.className='ctx-oct-btn'+(v===curLen?' on':'');b.textContent=v;
+        b.addEventListener('click',()=>{pushHistory();setLen(pd,si,v,sc);render();saveState();closeStepCtxMenu();});
+        holdRow.appendChild(b);
+      });
+      ctxMenuEl.appendChild(holdRow);
     }
   } else {
     if(hasNote) addOpt('Copy',()=>{drumClipboard=DRUM_SLOTS.map((_,sli)=>pd.drumSteps[sli][si]);});
@@ -5270,7 +5320,7 @@ function scheduler(){
           needsRender=true; // triggers grid rebuild in rafLoop
         }
         const clipBpm=clip.tempo||bpm;
-        fireStep(patStep,nextNoteTime,clipBpm);
+        fireStep(patStep,nextNoteTime,clipBpm,clip.trimEnd!=null?clip.trimEnd:null);
         stepQueue.push({step:patStep,timelinePos,time:nextNoteTime,clipIdx:ci.clipIdx});
         nextNoteTime+=(60/clipBpm/4);
       } else {
@@ -5352,10 +5402,12 @@ function getAudibleSuits(){
   });
   return suits;
 }
-function fireStep(step,t,clipBpm=null){
+function fireStep(step,t,clipBpm=null,endStep=null){
   const effectiveBpm=clipBpm||bpm;
   const pat=patterns[activePatternIndex];
-  const dur=((60/effectiveBpm)/4)*NOTE_FACTOR;
+  const stepDur=(60/effectiveBpm)/4;
+  const dur=stepDur*NOTE_FACTOR;
+  const room=(endStep!==null&&endStep!==undefined?Math.min(endStep,pat.stepCount):pat.stepCount)-step;   // a held note stops at the end of its pattern / clip
   const hasSolo=channels.some(ch=>ch.solo);
   channels.forEach((ch,ci)=>{
     if(!isChannelAudible(ch,hasSolo)) return;
@@ -5372,7 +5424,10 @@ function fireStep(step,t,clipBpm=null){
         const octShift=(ch.octave||0)+((pd.stepOctaves&&pd.stepOctaves[step])||0);
         const vel=(pd.stepVelocities&&pd.stepVelocities[step]!==undefined)?pd.stepVelocities[step]:100;
         const eff=getEffectiveColor(ch,n,step,pat.stepCount,pat);
-        scheduleCardNote(n,t,dur,ch.vol*(vel/127),octShift,eff,pan,clipBpm,ch);
+        // Held for N steps: the same breath of silence at the end as a one-step note, so N=1 is exactly the old sound.
+        const hold=Math.max(1,Math.min(stepLenOf(pd,step),room));
+        const d=hold===1?dur:(hold-1+NOTE_FACTOR)*stepDur;
+        scheduleCardNote(n,t,d,ch.vol*(vel/127),octShift,eff,pan,clipBpm,ch);
       }
     }
   });
@@ -5421,6 +5476,7 @@ function shiftChannelCards(ci,dir){
     pd.stepOctaves=shiftArr(pd.stepOctaves,dir);
     if(pd.stepShift) pd.stepShift=shiftArr(pd.stepShift,dir);
     pd.stepVelocities=shiftArr(pd.stepVelocities,dir);
+    if(pd.stepLen) pd.stepLen=shiftArr(pd.stepLen,dir);
   } else if(pd.drumSteps){
     pd.drumSteps=pd.drumSteps.map(row=>{
       const a=[...row];
@@ -5449,6 +5505,7 @@ function flattenPattern(idx){
         pd.stepOctaves=new Array(sc).fill(0);
         pd.stepShift=new Array(sc).fill(0);
         pd.stepVelocities=new Array(sc).fill(100);
+        pd.stepLen=null;
       }
       if(pd.drumSteps){
         pd.drumSteps=pd.drumSteps.map(()=>new Array(sc).fill(false));
@@ -6359,6 +6416,7 @@ function buildEffectsPanel(channel,ci){
 }
 
 function render(){
+  lenSanitize(patterns[activePatternIndex]);
   const _cpS=document.getElementById('cp-cards'),_cpX=_cpS?_cpS.scrollLeft:0;
   if(typeof pickerTi!=='undefined'&&pickerTi!==null&&cpEl.classList.contains('show')) fillCardPicker();
   renderPatternBar();
@@ -6403,6 +6461,7 @@ function render(){
   });
   updateAddTrackButton();
   if(_cpS&&_cpX) _cpS.scrollLeft=_cpX; // the piano keeps its place while the rows are rebuilt
+  renderLenTails();
 }
 
 // ════════════════════════════════════════════════════════
@@ -7605,6 +7664,55 @@ function buildTrackRow(channel,ci,hasSolo=false,inGroup=false,gi=-1){
   return row;
 }
 
+// ── Note length: the hold bar and its drag handle ────────────────────────
+// A note held for N>1 steps draws a bar along the bottom of the cells it covers, in the card's own colour, with a handle at the end.
+// Drag the handle (or the little corner grip on a one-step note) along the row; it snaps to whole steps and stops at the pattern end.
+function renderLenTails(){
+  document.querySelectorAll('.len-tail').forEach(e=>e.remove());
+  const pat=patterns[activePatternIndex];if(!pat) return;
+  document.querySelectorAll('.step-cell.filled[data-ci]').forEach(cell=>{
+    const ci=+cell.dataset.ci,si=+cell.dataset.step,pd=pat.channelData[ci];
+    const N=stepLenOf(pd,si);if(N<2) return;
+    const host=cell.offsetParent;if(!host) return;
+    const last=host.querySelector(`.step-cell[data-ci="${ci}"][data-step="${si+N-1}"]`);if(!last) return;
+    const tail=document.createElement('div');tail.className='len-tail';
+    const c=(cell.dataset.col||'201,169,110');
+    tail.style.background=`rgb(${c})`;
+    tail.style.left=(cell.offsetLeft+3)+'px';
+    tail.style.top=(cell.offsetTop+cell.offsetHeight-10)+'px';
+    tail.style.width=(last.offsetLeft+last.offsetWidth-cell.offsetLeft-6)+'px';
+    const g=document.createElement('div');g.className='len-grip';g.title='Drag to change how long this note is held · double-click for one step';
+    g.addEventListener('mousedown',e=>{e.preventDefault();e.stopPropagation();});
+    g.addEventListener('pointerdown',e=>lenDragStart(e,ci,si));
+    g.addEventListener('dblclick',e=>{e.stopPropagation();pushHistory();setLen(pd,si,1,pat.stepCount);render();saveState();});
+    tail.appendChild(g);host.appendChild(tail);
+  });
+}
+function lenDragStart(e,ci,si){
+  if(e.button!==undefined&&e.button!==0) return;
+  e.preventDefault();e.stopPropagation();
+  const pat=patterns[activePatternIndex],pd=pat.channelData[ci],sc=pat.stepCount;
+  const sel=`.step-cell[data-ci="${ci}"]`;
+  let tip=document.getElementById('len-tip');
+  if(!tip){tip=document.createElement('div');tip.id='len-tip';document.body.appendChild(tip);}
+  beginGesture();
+  const move=ev=>{
+    let best=si;
+    document.querySelectorAll(sel).forEach(c=>{const st=+c.dataset.step;if(st>=si&&c.getBoundingClientRect().left<=ev.clientX&&st>best) best=st;});
+    const N=Math.max(1,Math.min(best-si+1,sc-si));
+    if(N!==stepLenOf(pd,si)){setLen(pd,si,N,sc);renderLenTails();}
+    tip.textContent='held '+N+' step'+(N>1?'s':'');tip.style.display='block';
+    tip.style.left=(ev.clientX+14)+'px';tip.style.top=(ev.clientY-30)+'px';
+  };
+  const up=()=>{
+    window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',up);window.removeEventListener('pointercancel',up);
+    tip.style.display='none';
+    commitGesture();render();saveState();
+  };
+  window.addEventListener('pointermove',move);window.addEventListener('pointerup',up);window.addEventListener('pointercancel',up);
+  move(e);
+}
+
 function buildMelodyCell(channel,ci,si){
   const el=document.createElement('div');
   el.className='step-cell'+(si%4===0?' beat1':'');
@@ -7638,6 +7746,13 @@ function buildMelodyCell(channel,ci,si){
           pd.stepOctaves[si]=octFine(pd.stepOctaves[si]);render();saveState();   // keeps any fine tune
         });
         el.appendChild(badge);
+      }
+      if(stepLenOf(pd,si)===1&&si<sc-1){   // a one-step note shows a small grip at its corner: drag it right to hold the note longer
+        const lg=document.createElement('span');lg.className='len-grip-cell';lg.textContent='◢';lg.title='Drag right to hold this note for more steps';
+        lg.addEventListener('mousedown',e=>{e.preventDefault();e.stopPropagation();});
+        lg.addEventListener('pointerdown',e=>lenDragStart(e,ci,si));
+        lg.addEventListener('click',e=>e.stopPropagation());
+        el.appendChild(lg);
       }
       const vl=(pd.stepVelocities&&pd.stepVelocities[si]!==undefined)?pd.stepVelocities[si]:100;
       if(vl!==100){
@@ -7676,6 +7791,7 @@ function buildMelodyCell(channel,ci,si){
         oct:(pd.stepOctaves&&pd.stepOctaves[si])||0,
         shf:(pd.stepShift&&pd.stepShift[si])||0,
         vel:(pd.stepVelocities&&pd.stepVelocities[si]!==undefined)?pd.stepVelocities[si]:100,
+        len:stepLenOf(pd,si),
         copy:e.ctrlKey||e.metaKey
       };
       e.dataTransfer.effectAllowed=dragCardState.copy?'copy':'move';
@@ -8664,6 +8780,7 @@ function gpCardsInRow(){
     if(pd.stepOctaves) pd.stepOctaves[si]=0;
     if(pd.stepShift) pd.stepShift[si]=0;
     if(pd.stepVelocities) pd.stepVelocities[si]=100;
+    if(pd.stepLen) pd.stepLen[si]=1;
   }
   render();saveState();
   const b=document.getElementById('gp-cards-btn');
@@ -9942,6 +10059,7 @@ document.querySelectorAll('.step-preset').forEach(btn=>{
       if(pd.stepOctaves){while(pd.stepOctaves.length<newCount)pd.stepOctaves.push(0);pd.stepOctaves=pd.stepOctaves.slice(0,newCount);}
       if(pd.stepShift){while(pd.stepShift.length<newCount)pd.stepShift.push(0);pd.stepShift=pd.stepShift.slice(0,newCount);}
       if(pd.stepVelocities){while(pd.stepVelocities.length<newCount)pd.stepVelocities.push(100);pd.stepVelocities=pd.stepVelocities.slice(0,newCount);}
+      if(pd.stepLen){while(pd.stepLen.length<newCount)pd.stepLen.push(1);pd.stepLen=pd.stepLen.slice(0,newCount);}
       if(pd.drumSteps){pd.drumSteps=pd.drumSteps.map(row=>{while(row.length<newCount)row.push(false);return row.slice(0,newCount);});}
     });
     document.querySelectorAll('.step-preset').forEach(b=>b.classList.remove('on'));
