@@ -537,6 +537,13 @@ body.nl-dragging,body.nl-dragging *{cursor:ew-resize!important;user-select:none!
 .track-unassigned:hover{color:rgba(201,169,110,.5);}
 .track-vol{width:50px;height:3px;accent-color:var(--gold);cursor:pointer;margin-top:3px;}
 .oct-row{display:flex;align-items:center;gap:3px;margin-top:3px;}
+.chan-tools{display:flex;align-items:center;flex-wrap:wrap;gap:5px;margin-top:6px;}
+.chan-tools>*{flex-shrink:0;}
+.chan-tools .grad-btn,.chan-tools .rib-btn,.chan-tools .note-btn,.chan-tools .roll-btn{margin:0;height:17px;font-size:11px;}
+.chan-tools .grad-btn{width:24px;}
+.chan-tools .rib-btn{width:24px;}
+.chan-tools .note-btn,.chan-tools .roll-btn{width:22px;}
+.chan-tools .nl-mode{width:22px;height:17px;font-size:11px;}
 .oct-lbl{font-family:'Cinzel',serif;font-size:8.5px;letter-spacing:.15em;color:rgba(201,169,110,.35);}
 .oct-btn{width:13px;height:13px;font-size:9px;line-height:1;background:rgba(0,0,0,.4);border:1px solid var(--border);color:var(--gold);cursor:pointer;border-radius:2px;display:flex;align-items:center;justify-content:center;padding:0;}
 .oct-btn:hover{background:var(--gf);}
@@ -7565,33 +7572,35 @@ function buildTrackRow(channel,ci,hasSolo=false,inGroup=false,gi=-1){
     gradBtn.title='Gradient';
     if(channel.grad) gradBtn.style.background=gradCss(channel.grad,12);
     gradBtn.addEventListener('click',e=>{e.stopPropagation();openGradPopup(ci,e);});
-    octRow.appendChild(gradBtn);
+    const toolRow=document.createElement('div');toolRow.className='chan-tools';   // the channel's tool buttons live on their own row, under the octave shift
+    toolRow.appendChild(gradBtn);
     {
       const ribBtn=document.createElement('button');
       ribBtn.className='rib-btn'+(channel.ribbonOpen?' on':'');ribBtn.textContent='▬▬';
       ribBtn.title='Step ribbon — a colour sweep across the steps of this channel';
       ribBtn.addEventListener('click',e=>{e.stopPropagation();pushHistory();channel.ribbonOpen=!channel.ribbonOpen;render();saveState();});
-      octRow.appendChild(ribBtn);
+      toolRow.appendChild(ribBtn);
       const noteBtn=document.createElement('button');
       noteBtn.className='note-btn'+(channel.notesOpen?' on':'');noteBtn.textContent='♪';
       noteBtn.title='Note row — shows the note (and how many cents off it is) that each step will really play';
       noteBtn.addEventListener('click',e=>{e.stopPropagation();channel.notesOpen=!channel.notesOpen;render();saveState();});
-      octRow.appendChild(noteBtn);
+      toolRow.appendChild(noteBtn);
       const rollBtn=document.createElement('button');
       rollBtn.className='roll-btn'+(rollCi===ci?' on':'');rollBtn.textContent='♫';rollBtn.type='button';
       rollBtn.title='Piano roll — this channel\'s cards as a grid: draw, move and stretch notes';
       rollBtn.addEventListener('click',e=>{e.stopPropagation();rollCi=(rollCi===ci?null:ci);render();});
-      octRow.appendChild(rollBtn);
+      toolRow.appendChild(rollBtn);
       if(channel.notesOpen){
         const mb=document.createElement('button');mb.className='nl-mode'+(channel.noteMode==='color'?' on':'');mb.type='button';
         mb.textContent=channel.noteMode==='color'?'◆':'▮';
         mb.title=channel.noteMode==='color'?'Colour mode: dragging a note box moves the colour along the frequency bar (sound and envelope change). Click for Tune mode.':'Tune mode: dragging a note box fine-tunes the pitch only; colour, envelope and mass stay. Click for Colour mode.';
         mb.addEventListener('click',e=>{e.stopPropagation();channel.noteMode=channel.noteMode==='color'?'tune':'color';render();saveState();});
-        octRow.appendChild(mb);
+        toolRow.appendChild(mb);
       }
     }
 
     inf.appendChild(octRow);
+    inf.appendChild(toolRow);
   }
   const btns=document.createElement('div');btns.className='track-mini-btns';
   const mb=document.createElement('button');mb.className='tmb'+(channel.muted?' muted':'');mb.textContent='M';
