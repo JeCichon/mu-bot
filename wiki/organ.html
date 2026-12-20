@@ -1748,7 +1748,7 @@ function requireAuth(){
   return true;
 }
 function currentSongPayload(){
-  return{bpm,step_count:patterns[activePatternIndex].stepCount,tracks:{channels,patterns,multiOctave:songMultiOctave,arrangementClips,playMode,songLoop,loopSection:loopSec,patternCounter,channelGroups,masterEq},updated_at:new Date().toISOString()};
+  return{bpm,step_count:patterns[activePatternIndex].stepCount,tracks:{channels,patterns,multiOctave:songMultiOctave,arrangementClips,extraLayers,playMode,songLoop,loopSection:loopSec,patternCounter,channelGroups,masterEq},updated_at:new Date().toISOString()};
 }
 
 // Every song the signed-in user owns, grouped into families (version
@@ -1877,7 +1877,7 @@ function applyLoadedSong(row){
   if(Array.isArray(row.tracks)){
     const migrated=migrateFlatTracks(row.tracks,row.step_count||16);
     channels=migrated.channels;patterns=migrated.patterns;
-    songMultiOctave=false;arrangementClips=[];playMode='pattern';songLoop=true;loopSec={on:false,start:0,end:0};
+    songMultiOctave=false;arrangementClips=[];extraLayers=[];playMode='pattern';songLoop=true;loopSec={on:false,start:0,end:0};
   } else if(row.tracks&&row.tracks.channels&&row.tracks.patterns){
     channels=row.tracks.channels;patterns=row.tracks.patterns;
     songMultiOctave=row.tracks.multiOctave||false;
@@ -1885,6 +1885,7 @@ function applyLoadedSong(row){
     if(row.tracks.arrangementClips) arrangementClips=row.tracks.arrangementClips;
     else if(row.tracks.orderList) arrangementClips=migrateOrderListToClips(row.tracks.orderList,patterns);
     else arrangementClips=[];
+    extraLayers=layersNormalize(row.tracks.extraLayers);
     playMode=row.tracks.playMode||'pattern';
     songLoop=row.tracks.songLoop!==undefined?row.tracks.songLoop:true;loopSec=loopNormalize(row.tracks.loopSection);
     patternCounter=row.tracks.patternCounter||0;
@@ -1892,7 +1893,7 @@ function applyLoadedSong(row){
     masterEq=eqNormalize(row.tracks.masterEq);
   } else {
     channels=[];patterns=[newPattern('Pattern 1',16,[])];
-    songMultiOctave=false;arrangementClips=[];playMode='pattern';songLoop=true;loopSec={on:false,start:0,end:0};
+    songMultiOctave=false;arrangementClips=[];extraLayers=[];playMode='pattern';songLoop=true;loopSec={on:false,start:0,end:0};
   }
   eqAfterLoad();
   backfillPatternColors(patterns);
@@ -2019,6 +2020,7 @@ function buildExportSlots(loops){
       };
     });
     const out=[];for(let i=0;i<loops;i++) one.forEach(sl=>out.push({...sl}));
+    out.songLoops=loops;   // B3: the renderer walks the timeline step by step (all layers)
     return out;
   }
   // Pattern mode: export current pattern, full length, N loops
@@ -2034,6 +2036,10 @@ function calcExportDuration(slots){
     const b=sl.tempo||curBpm;   // same rule as renderToBuffer: a clip's own tempo, else the song tempo
     const effectiveSteps=sl.trimEnd-sl.trimStart; // respects clip trim
     total+=effectiveSteps*(60/b/4)*sl.repeats;
+  }
+  if(slots.songLoops!==undefined){   // layers longer than Layer 1 run on at the last tempo
+    const extra=getTotalTimelineSteps()-clipListLen(arrangementClips);
+    if(extra>0) total+=extra*(60/tempoAtStep(clipListLen(arrangementClips),bpm)/4)*slots.songLoops;
   }
   return total;
 }
@@ -2058,7 +2064,23 @@ async function renderToBuffer(onProgress){
   const savedBpm=bpm;
 
   let currentTime=0.05;
-  for(const slot of slots){
+  if(slots.songLoops!==undefined){
+    // Song: walk the timeline one step at a time; every layer's pattern sounds together, tempo from the tempo map.
+    const total=getTotalTimelineSteps();
+    for(let pass=0;pass<slots.songLoops;pass++){
+      for(let abs=0;abs<total;abs++){
+        const tb=tempoAtStep(abs,savedBpm);
+        bpm=tb;
+        const stepDur=60/tb/4;
+        for(const sl of songSlotsAt(abs)){
+          activePatternIndex=sl.clip.patternIndex;
+          fireStep(sl.patStep,currentTime,tb,sl.clip.trimEnd!=null?sl.clip.trimEnd:null,sl.pat);
+        }
+        currentTime+=stepDur;
+      }
+    }
+  }
+  else for(const slot of slots){
     const pat=patterns[slot.patternIndex];if(!pat) continue;
     activePatternIndex=slot.patternIndex;
     bpm=slot.tempo||savedBpm;
@@ -2240,7 +2262,7 @@ function clearForNewSong(){
   patterns=[newPattern('Pattern 1',16,channels)];
   activePatternIndex=0;
   currentSongId=null;currentSongName='';currentSongFamilyId=null;currentSongVersion=1;
-  songMultiOctave=true;arrangementClips=[];channelGroups=[];playMode='pattern';songLoop=true;loopSec={on:false,start:0,end:0};patternCounter=0;
+  songMultiOctave=true;arrangementClips=[];extraLayers=[];channelGroups=[];playMode='pattern';songLoop=true;loopSec={on:false,start:0,end:0};patternCounter=0;
   masterEq=eqFresh();eqAfterLoad();
   updateOctaveModeBtn();updateSongNameDisplay();
   document.getElementById('play-mode-btn').textContent='◈ PATTERN';
@@ -4402,6 +4424,19 @@ let pendingPatternIndex=null; // queued pattern, applied at loop boundary
 let patternSwitchMode='queue'; // 'queue' = wait for loop end; 'instant' = switch mid-pattern
 // ── Song / Arrangement state ─────────────────────────────────────────────
 let arrangementClips=[];
+// B3: layers. Layer 1 is arrangementClips (unchanged); layers 2.. live here. {id,name,vol,mute,solo,clips:[]}
+let extraLayers=[];
+function layersNormalize(a){
+  if(!Array.isArray(a)) return [];
+  return a.filter(l=>l&&typeof l==='object').map((l,i)=>({
+    id:l.id||('ly'+Date.now()+i),
+    name:typeof l.name==='string'?l.name:('Layer '+(i+2)),
+    vol:(typeof l.vol==='number'&&isFinite(l.vol))?Math.max(0,Math.min(1,l.vol)):1,
+    mute:!!l.mute,solo:!!l.solo,
+    clips:Array.isArray(l.clips)?l.clips:[]
+  }));
+}
+function allClipLists(){return [arrangementClips,...extraLayers.map(l=>l.clips)];}
 let playMode='pattern';
 let songLoop=true;
 let loopSec={on:false,start:0,end:0}; // B0 loop section (steps). end>start means a region exists. Default OFF.
@@ -4948,12 +4983,13 @@ let undoStack=[],redoStack=[];
 const MAX_HISTORY=60;
 let pendingGesture=null; // for slider/color-drag gestures (begin...commit)
 
-function snapshotState(){return JSON.stringify({bpm,channels,patterns,activePatternIndex,arrangementClips:JSON.parse(JSON.stringify(arrangementClips)),channelGroups:JSON.parse(JSON.stringify(channelGroups)),songMultiOctave,masterEq,loopSec});}
+function snapshotState(){return JSON.stringify({bpm,channels,patterns,activePatternIndex,arrangementClips:JSON.parse(JSON.stringify(arrangementClips)),extraLayers:JSON.parse(JSON.stringify(extraLayers)),channelGroups:JSON.parse(JSON.stringify(channelGroups)),songMultiOctave,masterEq,loopSec});}
 function restoreSnapshot(json){
   try{closeGradPopup();}catch(_){}   // (before the editor exists at start-up there is nothing to close)   // the editor points at objects the snapshot replaces
   const d=JSON.parse(json);
   bpm=d.bpm;channels=d.channels;patterns=d.patterns;activePatternIndex=d.activePatternIndex||0;
   if(d.arrangementClips) arrangementClips=d.arrangementClips;
+  extraLayers=layersNormalize(d.extraLayers);
   if(d.channelGroups) channelGroups=d.channelGroups; else channelGroups=[];
   if(d.songMultiOctave!==undefined){songMultiOctave=d.songMultiOctave;updateOctaveModeBtn();}
   masterEq=eqNormalize(d.masterEq);eqAfterLoad();
@@ -5221,13 +5257,42 @@ function clipEffectiveLen(clip){
   return Math.max(1,Math.max(0,end-start));
 }
 function clipTotalLen(clip){ return clipEffectiveLen(clip)*clip.repeatCount; }
+function clipListLen(clips){return clips.reduce((a,c)=>a+clipTotalLen(c),0);}
 function getTotalTimelineSteps(){
-  return arrangementClips.reduce((a,c)=>a+clipTotalLen(c),0);
+  // the song is as long as its longest layer (Layer 1 alone, until other layers hold clips)
+  let t=clipListLen(arrangementClips);
+  for(const l of extraLayers){const n=clipListLen(l.clips);if(n>t) t=n;}
+  return t;
 }
-function getClipAtStep(absStep){
-  let pos=0;
+// B3 tempo map: step -> BPM. For now it is read from Layer 1's clip tempos (a clip with no tempo of its own
+// follows the song tempo); past the end of Layer 1 the last tempo carries on. In B3d these become flags on the Master track.
+function tempoAtStep(absStep,base){
+  const b=base||bpm;let pos=0;
   for(let i=0;i<arrangementClips.length;i++){
-    const clip=arrangementClips[i];
+    const len=clipTotalLen(arrangementClips[i]);
+    if(absStep<pos+len) return arrangementClips[i].tempo||b;
+    pos+=len;
+  }
+  const last=arrangementClips[arrangementClips.length-1];
+  return (last&&last.tempo)||b;
+}
+// Everything that sounds at one timeline step, across all layers: [{layer,clip,clipIdx,patStep,pat}]
+function songSlotsAt(absStep){
+  const out=[];
+  allClipLists().forEach((clips,layer)=>{
+    const ci=getClipAtStep(absStep,clips);
+    if(!ci) return;
+    const pat=patterns[ci.clip.patternIndex];
+    if(!pat) return;
+    out.push({layer,clip:ci.clip,clipIdx:ci.clipIdx,patStep:ci.patStep,pat});
+  });
+  return out;
+}
+function getClipAtStep(absStep,clips){
+  clips=clips||arrangementClips;
+  let pos=0;
+  for(let i=0;i<clips.length;i++){
+    const clip=clips[i];
     const len=clipTotalLen(clip);
     if(absStep>=pos&&absStep<pos+len){
       const localStep=absStep-pos;
@@ -5347,17 +5412,17 @@ function scheduler(){
         if(songLoop){ timelinePos=0; }
         else{ needsStop=true;needsRender=true;break; }
       }
-      const ci=getClipAtStep(timelinePos);
-      if(ci){
-        const{clip,patStep}=ci;
-        activePatternIndex=clip.patternIndex;
+      const slots=songSlotsAt(timelinePos);
+      if(slots.length){
+        const base=slots.find(sl=>sl.layer===0)||slots[0];   // the grid follows Layer 1's pattern
+        activePatternIndex=base.clip.patternIndex;
         if(activePatternIndex!==lastScheduledPatternIndex){
           lastScheduledPatternIndex=activePatternIndex;
           needsRender=true; // triggers grid rebuild in rafLoop
         }
-        const clipBpm=clip.tempo||bpm;
-        fireStep(patStep,nextNoteTime,clipBpm,clip.trimEnd!=null?clip.trimEnd:null);
-        stepQueue.push({step:patStep,timelinePos,time:nextNoteTime,clipIdx:ci.clipIdx});
+        const clipBpm=tempoAtStep(timelinePos);
+        slots.forEach(sl=>fireStep(sl.patStep,nextNoteTime,clipBpm,sl.clip.trimEnd!=null?sl.clip.trimEnd:null,sl.pat));
+        stepQueue.push({step:base.patStep,timelinePos,time:nextNoteTime,clipIdx:base.layer===0?base.clipIdx:-1});
         nextNoteTime+=(60/clipBpm/4);
       } else {
         nextNoteTime+=(60/bpm/4);
@@ -5402,7 +5467,7 @@ function rafLoop(){
     // So: visualPos = timelinePos - (time until next step / stepDur).
     // This automatically handles loops — when timelinePos resets to 0 and
     // nextNoteTime advances, the computation gives ≈ 0, then grows smoothly.
-    const stepDur=60/bpm/4;
+    const stepDur=60/tempoAtStep(Math.max(0,timelinePos-1))/4;   // length of the step now sounding (tempo map)
     let rawPos=timelinePos-(nextNoteTime-now)/stepDur;
     if(loopWrapTime&&now<loopWrapTime) rawPos=loopSec.end-(loopWrapTime-now)/stepDur; // still finishing the last loop step
     const total=getTotalTimelineSteps();
@@ -5438,9 +5503,9 @@ function getAudibleSuits(){
   });
   return suits;
 }
-function fireStep(step,t,clipBpm=null,endStep=null){
+function fireStep(step,t,clipBpm=null,endStep=null,patArg=null){
   const effectiveBpm=clipBpm||bpm;
-  const pat=patterns[activePatternIndex];
+  const pat=patArg||patterns[activePatternIndex];   // B3: play whichever pattern it is handed
   const stepDur=(60/effectiveBpm)/4;
   const dur=stepDur*NOTE_FACTOR;
   const room=(endStep!==null&&endStep!==undefined?Math.min(endStep,pat.stepCount):pat.stepCount)-step;   // a held note stops at the end of its pattern / clip
@@ -6545,6 +6610,7 @@ function duplicatePattern(idx){
   patterns.splice(idx+1,0,clone);
   activePatternIndex=idx+1;
   arrangementClips=arrangementClips.map(s=>({...s,patternIndex:s.patternIndex>idx?s.patternIndex+1:s.patternIndex}));
+  extraLayers.forEach(l=>{l.clips=l.clips.map(s=>({...s,patternIndex:s.patternIndex>idx?s.patternIndex+1:s.patternIndex}));});
   schedStep=0;syncStepPresetUI();
   render();saveState();
 }
@@ -6556,6 +6622,7 @@ function deletePattern(idx){
   if(activePatternIndex>=patterns.length) activePatternIndex=patterns.length-1;
   else if(activePatternIndex>idx) activePatternIndex--;
   arrangementClips=arrangementClips.filter(s=>s.patternIndex!==idx).map(s=>({...s,patternIndex:s.patternIndex>idx?s.patternIndex-1:s.patternIndex}));
+  extraLayers.forEach(l=>{l.clips=l.clips.filter(s=>s.patternIndex!==idx).map(s=>({...s,patternIndex:s.patternIndex>idx?s.patternIndex-1:s.patternIndex}));});
   schedStep=0;syncStepPresetUI();
   render();saveState();
 }
@@ -7364,7 +7431,7 @@ function movePattern(from,insertAt){
   const order=patterns.map((_,i)=>i);order.splice(from,1);order.splice(to,0,from); // order[newIdx]=oldIdx
   const map=new Array(n);order.forEach((oldI,newI)=>map[oldI]=newI);
   patterns=order.map(o=>patterns[o]);
-  arrangementClips.forEach(c=>{if(map[c.patternIndex]!==undefined) c.patternIndex=map[c.patternIndex];});
+  allClipLists().forEach(list=>list.forEach(c=>{if(map[c.patternIndex]!==undefined) c.patternIndex=map[c.patternIndex];}));
   activePatternIndex=map[activePatternIndex];
   if(pendingPatternIndex!==null&&pendingPatternIndex!==undefined) pendingPatternIndex=map[pendingPatternIndex];
   lastScheduledPatternIndex=-1;
@@ -10340,7 +10407,7 @@ function updateAddTrackButton(){
 // ════════════════════════════════════════════════════════
 const SAVE_KEY='trico_seq_v11';
 function saveState(){
-  try{localStorage.setItem(SAVE_KEY,JSON.stringify({bpm,channels,patterns,activePatternIndex,currentSongId,currentSongName,currentSongFamilyId,currentSongVersion,songMultiOctave,arrangementClips,playMode,songLoop,loopSec,patternCounter,channelGroups,masterEq}));}catch(e){}
+  try{localStorage.setItem(SAVE_KEY,JSON.stringify({bpm,channels,patterns,activePatternIndex,currentSongId,currentSongName,currentSongFamilyId,currentSongVersion,songMultiOctave,arrangementClips,extraLayers,playMode,songLoop,loopSec,patternCounter,channelGroups,masterEq}));}catch(e){}
 }
 function loadState(){
   try{
@@ -10355,6 +10422,7 @@ function loadState(){
       if(d.arrangementClips) arrangementClips=d.arrangementClips;
       else if(d.orderList) arrangementClips=migrateOrderListToClips(d.orderList,patterns);
       else arrangementClips=[];
+      extraLayers=layersNormalize(d.extraLayers);
       channelGroups=d.channelGroups||[];
       masterEq=eqNormalize(d.masterEq);
       playMode=d.playMode||'pattern';songLoop=d.songLoop!==undefined?d.songLoop:true;loopSec=loopNormalize(d.loopSec);
@@ -10369,7 +10437,7 @@ function loadState(){
     const d=JSON.parse(legacyRaw);bpm=d.bpm||120;
     const migrated=migrateFlatTracks(d.tracks||[],d.stepCount||16);
     channels=migrated.channels;patterns=migrated.patterns;activePatternIndex=0;
-    songMultiOctave=false;arrangementClips=[];playMode='pattern';songLoop=true;loopSec={on:false,start:0,end:0};
+    songMultiOctave=false;arrangementClips=[];extraLayers=[];playMode='pattern';songLoop=true;loopSec={on:false,start:0,end:0};
     backfillPatternColors(patterns);
     document.getElementById('bpm-val').textContent=bpm;
     syncStepPresetUI();updateSongNameDisplay();updateOctaveModeBtn();
@@ -10387,7 +10455,7 @@ async function init(){
     channels=[newChannel(),newChannel(),newChannel(),newChannel()];
     patterns=[newPattern('Pattern 1',16,channels)];
     activePatternIndex=0;songMultiOctave=true;
-    arrangementClips=[];playMode='pattern';songLoop=true;loopSec={on:false,start:0,end:0};patternCounter=0;
+    arrangementClips=[];extraLayers=[];playMode='pattern';songLoop=true;loopSec={on:false,start:0,end:0};patternCounter=0;
   }
   updateOctaveModeBtn();
   // Restore play-mode UI from loaded state
