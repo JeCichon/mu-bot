@@ -43,6 +43,19 @@ body{background:var(--bg);font-family:'EB Garamond',serif;color:var(--text);min-
 #bar-right{margin-left:auto;display:flex;align-items:center;gap:8px;}
 /* MONITOR + ANALYZER (Phase A · step 2) */
 #pattern-bar{flex-wrap:wrap;}
+#master-strip{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:4px 14px;background:rgba(10,7,22,.97);border-bottom:1px solid var(--border);font-family:'Cinzel',serif;}
+#master-strip .ms-name{font-size:11px;letter-spacing:.22em;color:var(--gold);}
+#master-strip .ms-grp{display:flex;align-items:center;gap:6px;}
+#master-strip input[type=range]{width:130px;accent-color:#c9a96e;}
+#master-strip .ms-grp b{font-size:10px;color:rgba(230,222,245,.75);min-width:52px;font-weight:normal;}
+#master-strip .ms-sep{width:1px;height:18px;background:rgba(201,169,110,.2);}
+#master-strip .ms-btn,#master-strip .ms-dev{padding:2px 9px;font-size:10px;letter-spacing:.12em;}
+#master-strip .ms-btn.on{background:rgba(190,60,60,.35);border-color:#c04a4a;color:#ffd6d6;}
+#master-strip .ms-dev.on{background:var(--gf);border-color:var(--gold);color:var(--gold);}
+#master-strip .ms-empty{opacity:.35;border-style:dashed;}
+#master-strip #ms-voices{font-size:10px;letter-spacing:.14em;color:rgba(201,169,110,.6);}
+#master-strip #ms-voices b{color:rgba(230,222,245,.85);font-weight:normal;display:inline-block;min-width:30px;}
+#master-strip.muted{opacity:.85;}
 #pattern-chips{flex-wrap:wrap;overflow-x:hidden;overflow-y:auto;max-height:86px;min-width:220px;align-content:flex-start;padding-bottom:0;}
 #monitor{display:flex;align-items:center;gap:10px;flex-shrink:0;padding:0 6px;}
 #mini-spec{width:200px;height:60px;display:block;border-radius:3px;cursor:pointer;border:1px solid rgba(201,169,110,.18);transition:border-color .15s;}
@@ -1051,6 +1064,20 @@ body.nl-dragging,body.nl-dragging *{cursor:ew-resize!important;user-select:none!
     <button id="switch-mode-btn" class="tb switch-mode-queue" title="Queue: waits for loop end. Instant: switches mid-pattern">⌛ QUEUE</button>
   </div>
 </div>
+<div id="master-strip">
+  <span class="ms-name" title="The Master track: the room every layer passes through. Always in view.">MASTER</span>
+  <div class="ms-grp" title="Master volume, after the EQ. Double-click to return to 0 dB."><span class="ctl-lbl">VOL</span><input type="range" id="ms-vol" min="-60" max="6" step="0.1" value="0"><b id="ms-vol-v">0.0 dB</b></div>
+  <div class="ms-grp" title="Master balance: moves the picture left or right by turning the other side down (nothing is moved or mixed). Double-click for centre."><span class="ctl-lbl">PAN</span><input type="range" id="ms-pan" min="-100" max="100" step="1" value="0"><b id="ms-pan-v">C</b></div>
+  <button id="ms-mute" class="tb ms-btn" title="Silence everything at the speakers. Meters and the spectrum go quiet too, since they read what leaves the Master.">M</button>
+  <span class="ms-sep"></span>
+  <span class="ctl-lbl">RACK</span>
+  <button id="ms-eq" class="tb ms-dev" title="Master EQ (lit = on). Opens it in the Analyzer.">EQ</button>
+  <button id="ms-col" class="tb ms-dev" title="Color filter (lit = on). Opens it in the Analyzer's EQ, color view.">COLOR</button>
+  <button class="tb ms-dev ms-empty" disabled title="Limiter: a later phase. This slot is waiting for it.">LIMITER</button>
+  <button class="tb ms-dev ms-empty" disabled title="Compressor with sidechain: a later phase. This slot is waiting for it.">COMP</button>
+  <span class="ms-sep"></span>
+  <span id="ms-voices" title="Voices now: oscillators and noise bursts sounding at this moment. Each note is one or two; each drum hit is one or two.">VOICES <b>0</b></span>
+</div>
 
 <div id="an-panel">
   <div id="an-title"><span>ANALYZER</span><button class="an-tab on" data-tab="spec">SPECTRUM</button><button class="an-tab" data-tab="scope">SCOPE</button><button class="an-tab" data-tab="eq">EQ</button><span class="an-sp"></span><button id="an-close" title="Close">✕</button></div>
@@ -1772,7 +1799,7 @@ function requireAuth(){
   return true;
 }
 function currentSongPayload(){
-  return{bpm,step_count:patterns[activePatternIndex].stepCount,tracks:{channels,patterns,multiOctave:songMultiOctave,arrangementClips,extraLayers,layer1,playMode,songLoop,loopSection:loopSec,patternCounter,channelGroups,masterEq},updated_at:new Date().toISOString()};
+  return{bpm,step_count:patterns[activePatternIndex].stepCount,tracks:{channels,patterns,multiOctave:songMultiOctave,arrangementClips,extraLayers,layer1,playMode,songLoop,loopSection:loopSec,patternCounter,channelGroups,masterEq,masterTrack:{...masterTrack}},updated_at:new Date().toISOString()};
 }
 
 // Every song the signed-in user owns, grouped into families (version
@@ -1901,7 +1928,7 @@ function applyLoadedSong(row){
   if(Array.isArray(row.tracks)){
     const migrated=migrateFlatTracks(row.tracks,row.step_count||16);
     channels=migrated.channels;patterns=migrated.patterns;
-    songMultiOctave=false;arrangementClips=[];extraLayers=[];layer1=layerMetaNormalize(null,'Layer 1');playMode='pattern';songLoop=true;loopSec={on:false,start:0,end:0};
+    songMultiOctave=false;arrangementClips=[];extraLayers=[];layer1=layerMetaNormalize(null,'Layer 1');masterTrack=masterTrackNormalize(null);playMode='pattern';songLoop=true;loopSec={on:false,start:0,end:0};
   } else if(row.tracks&&row.tracks.channels&&row.tracks.patterns){
     channels=row.tracks.channels;patterns=row.tracks.patterns;
     songMultiOctave=row.tracks.multiOctave||false;
@@ -1909,7 +1936,7 @@ function applyLoadedSong(row){
     if(row.tracks.arrangementClips) arrangementClips=row.tracks.arrangementClips;
     else if(row.tracks.orderList) arrangementClips=migrateOrderListToClips(row.tracks.orderList,patterns);
     else arrangementClips=[];
-    extraLayers=layersNormalize(row.tracks.extraLayers);layer1=layerMetaNormalize(row.tracks.layer1,'Layer 1');
+    extraLayers=layersNormalize(row.tracks.extraLayers);layer1=layerMetaNormalize(row.tracks.layer1,'Layer 1');masterTrack=masterTrackNormalize(row.tracks.masterTrack);
     playMode=row.tracks.playMode||'pattern';
     songLoop=row.tracks.songLoop!==undefined?row.tracks.songLoop:true;loopSec=loopNormalize(row.tracks.loopSection);
     patternCounter=row.tracks.patternCounter||0;
@@ -1917,7 +1944,7 @@ function applyLoadedSong(row){
     masterEq=eqNormalize(row.tracks.masterEq);
   } else {
     channels=[];patterns=[newPattern('Pattern 1',16,[])];
-    songMultiOctave=false;arrangementClips=[];extraLayers=[];layer1=layerMetaNormalize(null,'Layer 1');playMode='pattern';songLoop=true;loopSec={on:false,start:0,end:0};
+    songMultiOctave=false;arrangementClips=[];extraLayers=[];layer1=layerMetaNormalize(null,'Layer 1');masterTrack=masterTrackNormalize(null);playMode='pattern';songLoop=true;loopSec={on:false,start:0,end:0};
   }
   eqAfterLoad();
   backfillPatternColors(patterns);
@@ -2290,7 +2317,7 @@ function clearForNewSong(){
   patterns=[newPattern('Pattern 1',16,channels)];
   activePatternIndex=0;
   currentSongId=null;currentSongName='';currentSongFamilyId=null;currentSongVersion=1;
-  songMultiOctave=true;arrangementClips=[];extraLayers=[];layer1=layerMetaNormalize(null,'Layer 1');channelGroups=[];playMode='pattern';songLoop=true;loopSec={on:false,start:0,end:0};patternCounter=0;
+  songMultiOctave=true;arrangementClips=[];extraLayers=[];layer1=layerMetaNormalize(null,'Layer 1');masterTrack=masterTrackNormalize(null);channelGroups=[];playMode='pattern';songLoop=true;loopSec={on:false,start:0,end:0};patternCounter=0;
   masterEq=eqFresh();eqAfterLoad();
   updateOctaveModeBtn();updateSongNameDisplay();
   document.getElementById('play-mode-btn').textContent='◈ PATTERN';
@@ -2700,15 +2727,16 @@ function eqApplyNode(nd,sp,t,smooth){
 // across to it (about 30 ms), so the song never drops out. Moving frequency/gain/Q never rewires: it glides on the live path.
 function lbEqBuild(a,m){
   const mk=()=>{const P={head:a.createGain(),wet:a.createGain(),secs:[]};P.head.channelCount=2;P.head.channelCountMode='explicit';return P;};
+  LB.fader=masterFaderBuild(a,a.destination);   // B3d: the Master track's volume / balance / mute sit after the EQ; the meters read what leaves it
   const E={dry:a.createGain(),out:a.createGain(),paths:[mk(),mk()],cur:0,tm:0,off:0};
   E.out.channelCount=2;E.out.channelCountMode='explicit';
-  m.connect(E.dry);E.dry.connect(E.out);E.paths.forEach(P=>{P.wet.gain.value=0;P.wet.connect(E.out);});E.out.connect(a.destination);
+  m.connect(E.dry);E.dry.connect(E.out);E.paths.forEach(P=>{P.wet.gain.value=0;P.wet.connect(E.out);});E.out.connect(LB.fader.fin);
   E.dry.gain.value=masterEq.on?0:1;E.paths[0].wet.gain.value=masterEq.on?1:0;E.out.gain.value=Math.pow(10,masterEq.trim/20);
   E.aud=lbAudBuild(a,m,E.out);
   E.m=m;LB.eq=E;
   if(masterEq.on) m.connect(E.paths[0].head);
   eqWire(E.paths[0]);
-  return E.out;
+  return LB.fader.mg;
 }
 // Builds the band filters between `head` and `wet`. Stereo mode: one chain on both channels. Left/Right: the channels are split and each lane has its own chain.
 // Mid/Side: Mid=(L+R)/2 and Side=(L−R)/2 are made, each lane has its own chain, then L=Mid+Side and R=Mid−Side put it back (unity when nothing is filtering).
@@ -2824,12 +2852,13 @@ function eqAfterLoad(){   // a song was loaded or reset: bring the live graph an
     eqWire(P);E.out.gain.setValueAtTime(Math.pow(10,masterEq.trim/20),t);
   }
   if(typeof eqSyncUI==='function') eqSyncUI();
+  masterTrackAfterLoad();
 }
 // export / other offline contexts: the same EQ, built once per context (only when the EQ or trim is in use; otherwise straight to the speakers)
 function lbEqOffline(a){
   if(a.__eqIn) return a.__eqIn;
   const inp=a.createGain();inp.channelCount=2;inp.channelCountMode='explicit';
-  const out=a.createGain();out.gain.value=Math.pow(10,masterEq.trim/20);out.connect(a.destination);
+  const out=a.createGain();out.gain.value=Math.pow(10,masterEq.trim/20);out.connect(masterFaderBuild(a,a.destination).fin);
   if(masterEq.on) eqBuildInto(a,inp,out,[],[]);else inp.connect(out);
   a.__eqIn=inp;return inp;
 }
@@ -2859,7 +2888,7 @@ function lbMaster(a){
 }
 // Where a note plugs in: its channel's bus (live), or straight to the speakers (export / tests).
 function lbOut(a,channel){
-  if(a!==audioCtx) return (masterEq.on||masterEq.trim!==0)?lbEqOffline(a):a.destination;
+  if(a!==audioCtx) return (masterEq.on||masterEq.trim!==0||!masterTrackIsDefault())?lbEqOffline(a):a.destination;
   const m=lbMaster(a);
   const id=channel&&channel.id;if(!id) return m;
   let b=LB.ch.get(id);
@@ -2899,6 +2928,7 @@ function lbTick(){
   LB.raf=requestAnimationFrame(lbTick);
   const a=LB.ctx;if(!a||document.hidden) return;
   LB.frame++;
+  if(!(LB.frame%6)){const vb=document.querySelector('#ms-voices b');if(vb){const n=voiceCount(a);if(vb.__n!==n){vb.__n=n;vb.textContent=n;}}}
   const hot=playing||LB.silentFor<3;
   if(!hot&&(LB.frame%12)) return;   // resting: a few reads a second is plenty
   const nowMs=performance.now();const dt=LB.tPrev?Math.min(0.25,(nowMs-LB.tPrev)/1000):0.016;LB.tPrev=nowMs;LB.dt=dt;
@@ -3195,6 +3225,7 @@ function eqFmtF(f){return f>=1000?(+(f/1000).toFixed(f>=10000?1:2))+'k':String(M
 function eqParseF(t){const s=String(t).trim().toLowerCase().replace('hz','').replace(/\s+/g,'');if(!s)return null;const m=s.endsWith('k');const v=parseFloat(s)*(m?1000:1);return isFinite(v)?Math.max(20,Math.min(20000,v)):null;}
 function eqParseNum(t,lo,hi){const v=parseFloat(String(t).replace('−','-').replace(/db/i,''));return isFinite(v)?Math.max(lo,Math.min(hi,v)):null;}
 function eqSyncUI(){
+  try{masterTrackSyncUI();}catch(e){}
   const wrap=document.getElementById('eq-bands');if(!wrap||!wrap.children.length) return;
   masterEq.bands.forEach((b,i)=>{const el=wrap.children[i];el.classList.toggle('on',b.on);el.classList.toggle('sel',i===masterEq.sel);el.style.background=b.on?eqColor(i):'';el.style.borderColor=b.on?eqColor(i):'';});
   const b=masterEq.bands[masterEq.sel];
@@ -3559,6 +3590,21 @@ function anPlace(){
   AN.x=Math.max(0,Math.min(AN.x,vw-120));AN.y=Math.max(0,Math.min(AN.y,vh-60));
   p.style.left=AN.x+'px';p.style.top=AN.y+'px';p.style.width=AN.w+'px';p.style.height=AN.h+'px';
 }
+function masterStripInit(){
+  const $=id=>document.getElementById(id);if(!$('ms-vol')||$('ms-vol').__init) return;$('ms-vol').__init=true;
+  let gest=false;const startG=()=>{if(!gest){gest=true;pushHistory();}};
+  $('ms-vol').addEventListener('input',e=>{startG();const db=parseFloat(e.target.value);masterTrack.vol=db<=-59.9?0:Math.pow(10,db/20);masterTrackApply(true);masterTrackSyncUI();});
+  $('ms-vol').addEventListener('change',()=>{gest=false;saveState();});
+  $('ms-vol').addEventListener('dblclick',()=>{pushHistory();masterTrack.vol=1;masterTrackApply(true);masterTrackSyncUI();saveState();});
+  $('ms-pan').addEventListener('input',e=>{startG();masterTrack.pan=parseInt(e.target.value,10)/100;masterTrackApply(true);masterTrackSyncUI();});
+  $('ms-pan').addEventListener('change',()=>{gest=false;saveState();});
+  $('ms-pan').addEventListener('dblclick',()=>{pushHistory();masterTrack.pan=0;masterTrackApply(true);masterTrackSyncUI();saveState();});
+  $('ms-mute').addEventListener('click',()=>{pushHistory();masterTrack.mute=!masterTrack.mute;masterTrackApply(true);masterTrackSyncUI();saveState();});
+  const openEq=color=>{AN.tab='eq';if(color){AN.eqview='color';if(AN.h<560)AN.h=560;}anSetOpen(true);anPlace();anSyncUI();eqSyncUI();anSave();};
+  $('ms-eq').addEventListener('click',()=>openEq(false));
+  $('ms-col').addEventListener('click',()=>openEq(true));
+  masterTrackSyncUI();
+}
 function anSetOpen(o){
   AN.open=o;const p=document.getElementById('an-panel');p.classList.toggle('open',o);
   if(o){anPlace();AN.curve=null;anSyncUI();lbDrawActive();}
@@ -3570,6 +3616,7 @@ function anInit(){
   const bands=document.getElementById('an-bands');
   bands.innerHTML=SPEC_BANDS.map(([n,a,b])=>`<div class="an-band" title="${n}: ${a>=1000?a/1000+'k':a}–${b>=1000?b/1000+'k':b} Hz. Share of the sound's energy in this band."><span>${n}</span><b>—</b><i><u></u></i></div>`).join('');
   document.getElementById('mini-spec').addEventListener('click',()=>anSetOpen(!AN.open));
+  masterStripInit();
   document.getElementById('an-close').addEventListener('click',()=>anSetOpen(false));
   const hold=document.getElementById('an-hold');hold.classList.toggle('on',AN.hold);
   hold.addEventListener('click',()=>{AN.hold=!AN.hold;hold.classList.toggle('on',AN.hold);if(AN.holdArr)AN.holdArr.fill(-140);anSave();});
@@ -4390,12 +4437,14 @@ function scheduleCardNote(n,t,dur,vol=0.8,octShift=0,effColor=null,pan=0,clipBpm
   pts.forEach(([tt,gg])=>g.gain.linearRampToValueAtTime(gg,tt));
   const tEnd=pts[3][0];
   osc.connect(g);g.connect(panner);osc.start(t);osc.stop(tEnd+0.05);
+  if(a===audioCtx) voiceNote(t,tEnd+0.05);
   if(card.suit==='major'){
     const o2=a.createOscillator(),g2=a.createGain();o2.type='triangle';o2.frequency.value=freq*2;
     g2.gain.setValueAtTime(0,t);g2.gain.linearRampToValueAtTime(s.pk*0.14,t+s.A);
     if(s.extended) g2.gain.setValueAtTime(s.pk*0.14*s.sV/Math.max(0.01,s.pk),pts[2][0]);
     g2.gain.linearRampToValueAtTime(0,tEnd);
     o2.connect(g2);g2.connect(panner);o2.start(t);o2.stop(tEnd+0.05);
+    if(a===audioCtx) voiceNote(t,tEnd+0.05);
   }
 }
 
@@ -4433,6 +4482,7 @@ function scheduleDrumNote(slotIdx,t,vol=0.8,pan=0,channel=null){
   ng.gain.exponentialRampToValueAtTime(0.0001,t+p.A+p.D+p.R);
   noise.connect(filt);filt.connect(ng);ng.connect(panner);
   noise.start(t,noiseOff);noise.stop(t+p.A+p.D+p.R+0.06);
+  if(a===audioCtx) voiceNote(t,t+p.A+p.D+p.R+0.06);
   // Tone sweep (kick/snare/perc)
   if(p.tone){
     const osc=a.createOscillator(),og=a.createGain();
@@ -4441,6 +4491,7 @@ function scheduleDrumNote(slotIdx,t,vol=0.8,pan=0,channel=null){
     og.gain.setValueAtTime(vol*(p.toneVol||0.5),t);
     og.gain.exponentialRampToValueAtTime(0.0001,t+p.D+p.R);
     osc.connect(og);og.connect(panner);osc.start(t);osc.stop(t+p.D+p.R+0.06);
+    if(a===audioCtx) voiceNote(t,t+p.D+p.R+0.06);
   }
 }
 
@@ -4486,6 +4537,39 @@ function layersNormalize(a){
 function allClipLists(){return [arrangementClips,...extraLayers.map(l=>l.clips)];}
 // Layer 1's own settings (its clips are arrangementClips). Layers 2+ carry theirs inside extraLayers.
 let layer1={name:'Layer 1',vol:1,mute:false,solo:false};
+// B3d: the Master track. vol = linear gain (1 = 0 dB), pan = -1..1 (a balance: it turns the opposite side down, nothing is moved), mute.
+let masterTrack={vol:1,pan:0,mute:false};
+function masterTrackNormalize(o){o=o||{};const v=Number(o.vol),p=Number(o.pan);return{vol:isFinite(v)?Math.max(0,Math.min(2,v)):1,pan:isFinite(p)?Math.max(-1,Math.min(1,p)):0,mute:!!o.mute};}
+function masterTrackIsDefault(){return masterTrack.vol===1&&masterTrack.pan===0&&!masterTrack.mute;}
+// One fader for the whole mix: input gain (volume, mute) -> split -> left gain / right gain (balance) -> merge. At 0 dB, centre, unmuted every gain is exactly 1, so the sound is bit-for-bit what it was.
+function masterFaderBuild(a,dest){
+  const fin=a.createGain();fin.channelCount=2;fin.channelCountMode='explicit';
+  const sp=a.createChannelSplitter(2),gl=a.createGain(),gr=a.createGain(),mg=a.createChannelMerger(2);
+  fin.connect(sp);sp.connect(gl,0);sp.connect(gr,1);gl.connect(mg,0,0);gr.connect(mg,0,1);mg.connect(dest);
+  const F={fin,gl,gr,mg};masterFaderApply(F,a,false);return F;
+}
+function masterFaderApply(F,a,smooth){
+  if(!F||!a) return;const t=a.currentTime,m=masterTrack;
+  const v=m.mute?0:m.vol,l=m.pan>0?Math.cos(m.pan*Math.PI/2):1,r=m.pan<0?Math.cos(-m.pan*Math.PI/2):1;
+  [[F.fin.gain,v],[F.gl.gain,l],[F.gr.gain,r]].forEach(([g,x])=>{g.cancelScheduledValues(t);if(smooth)g.setTargetAtTime(x,t,0.012);else g.value=x;});
+}
+function masterTrackApply(smooth){if(typeof LB!=='undefined'&&LB.fader&&LB.ctx) masterFaderApply(LB.fader,LB.ctx,smooth);}
+function masterTrackDb(v){return v<=0.001?'−∞':(20*Math.log10(v)).toFixed(1);}
+function masterTrackSyncUI(){
+  const $=id=>document.getElementById(id);if(!$('ms-vol')) return;
+  const m=masterTrack,db=m.vol<=0.001?-60:Math.max(-60,20*Math.log10(m.vol));
+  $('ms-vol').value=db;$('ms-vol-v').textContent=masterTrackDb(m.vol)+' dB';
+  $('ms-pan').value=Math.round(m.pan*100);$('ms-pan-v').textContent=m.pan===0?'C':(m.pan<0?'L ':'R ')+Math.round(Math.abs(m.pan)*100);
+  $('ms-mute').classList.toggle('on',m.mute);
+  $('ms-eq').classList.toggle('on',!!masterEq.on);
+  $('ms-col').classList.toggle('on',!!(masterEq.color&&masterEq.color.on));
+  document.getElementById('master-strip').classList.toggle('muted',m.mute);
+}
+function masterTrackAfterLoad(){masterTrackApply(false);masterTrackSyncUI();}
+// Voices now: every oscillator / noise burst that is sounding at this moment (live playback only)
+const VOICE_LOG=[];
+function voiceNote(t0,t1){VOICE_LOG.push([t0,t1]);}
+function voiceCount(a){const now=a.currentTime;let n=0,w=0;for(let i=0;i<VOICE_LOG.length;i++){const v=VOICE_LOG[i];if(v[1]<=now) continue;VOICE_LOG[w++]=v;if(v[0]<=now) n++;}VOICE_LOG.length=w;return n;}
 function layerMetaNormalize(o,name){
   o=(o&&typeof o==='object')?o:{};
   return{name:typeof o.name==='string'&&o.name?o.name:name,vol:(typeof o.vol==='number'&&isFinite(o.vol))?Math.max(0,Math.min(1,o.vol)):1,mute:!!o.mute,solo:!!o.solo};
@@ -5077,13 +5161,13 @@ let undoStack=[],redoStack=[];
 const MAX_HISTORY=60;
 let pendingGesture=null; // for slider/color-drag gestures (begin...commit)
 
-function snapshotState(){return JSON.stringify({bpm,channels,patterns,activePatternIndex,arrangementClips:JSON.parse(JSON.stringify(arrangementClips)),extraLayers:JSON.parse(JSON.stringify(extraLayers)),layer1:{...layer1},channelGroups:JSON.parse(JSON.stringify(channelGroups)),songMultiOctave,masterEq,loopSec});}
+function snapshotState(){return JSON.stringify({bpm,channels,patterns,activePatternIndex,arrangementClips:JSON.parse(JSON.stringify(arrangementClips)),extraLayers:JSON.parse(JSON.stringify(extraLayers)),layer1:{...layer1},masterTrack:{...masterTrack},channelGroups:JSON.parse(JSON.stringify(channelGroups)),songMultiOctave,masterEq,loopSec});}
 function restoreSnapshot(json){
   try{closeGradPopup();}catch(_){}   // (before the editor exists at start-up there is nothing to close)   // the editor points at objects the snapshot replaces
   const d=JSON.parse(json);
   bpm=d.bpm;channels=d.channels;patterns=d.patterns;activePatternIndex=d.activePatternIndex||0;
   if(d.arrangementClips) arrangementClips=d.arrangementClips;
-  extraLayers=layersNormalize(d.extraLayers);layer1=layerMetaNormalize(d.layer1,'Layer 1');tlLayer=0;
+  extraLayers=layersNormalize(d.extraLayers);layer1=layerMetaNormalize(d.layer1,'Layer 1');masterTrack=masterTrackNormalize(d.masterTrack);tlLayer=0;
   if(d.channelGroups) channelGroups=d.channelGroups; else channelGroups=[];
   if(d.songMultiOctave!==undefined){songMultiOctave=d.songMultiOctave;updateOctaveModeBtn();}
   masterEq=eqNormalize(d.masterEq);eqAfterLoad();
@@ -10631,7 +10715,7 @@ function updateAddTrackButton(){
 // ════════════════════════════════════════════════════════
 const SAVE_KEY='trico_seq_v11';
 function saveState(){
-  try{localStorage.setItem(SAVE_KEY,JSON.stringify({bpm,channels,patterns,activePatternIndex,currentSongId,currentSongName,currentSongFamilyId,currentSongVersion,songMultiOctave,arrangementClips,extraLayers,layer1,playMode,songLoop,loopSec,patternCounter,channelGroups,masterEq}));}catch(e){}
+  try{localStorage.setItem(SAVE_KEY,JSON.stringify({bpm,channels,patterns,activePatternIndex,currentSongId,currentSongName,currentSongFamilyId,currentSongVersion,songMultiOctave,arrangementClips,extraLayers,layer1,playMode,songLoop,loopSec,patternCounter,channelGroups,masterEq,masterTrack}));}catch(e){}
 }
 function loadState(){
   try{
@@ -10646,7 +10730,7 @@ function loadState(){
       if(d.arrangementClips) arrangementClips=d.arrangementClips;
       else if(d.orderList) arrangementClips=migrateOrderListToClips(d.orderList,patterns);
       else arrangementClips=[];
-      extraLayers=layersNormalize(d.extraLayers);layer1=layerMetaNormalize(d.layer1,'Layer 1');
+      extraLayers=layersNormalize(d.extraLayers);layer1=layerMetaNormalize(d.layer1,'Layer 1');masterTrack=masterTrackNormalize(d.masterTrack);
       channelGroups=d.channelGroups||[];
       masterEq=eqNormalize(d.masterEq);
       playMode=d.playMode||'pattern';songLoop=d.songLoop!==undefined?d.songLoop:true;loopSec=loopNormalize(d.loopSec);
@@ -10661,7 +10745,7 @@ function loadState(){
     const d=JSON.parse(legacyRaw);bpm=d.bpm||120;
     const migrated=migrateFlatTracks(d.tracks||[],d.stepCount||16);
     channels=migrated.channels;patterns=migrated.patterns;activePatternIndex=0;
-    songMultiOctave=false;arrangementClips=[];extraLayers=[];layer1=layerMetaNormalize(null,'Layer 1');playMode='pattern';songLoop=true;loopSec={on:false,start:0,end:0};
+    songMultiOctave=false;arrangementClips=[];extraLayers=[];layer1=layerMetaNormalize(null,'Layer 1');masterTrack=masterTrackNormalize(null);playMode='pattern';songLoop=true;loopSec={on:false,start:0,end:0};
     backfillPatternColors(patterns);
     document.getElementById('bpm-val').textContent=bpm;
     syncStepPresetUI();updateSongNameDisplay();updateOctaveModeBtn();
@@ -10679,7 +10763,7 @@ async function init(){
     channels=[newChannel(),newChannel(),newChannel(),newChannel()];
     patterns=[newPattern('Pattern 1',16,channels)];
     activePatternIndex=0;songMultiOctave=true;
-    arrangementClips=[];extraLayers=[];layer1=layerMetaNormalize(null,'Layer 1');playMode='pattern';songLoop=true;loopSec={on:false,start:0,end:0};patternCounter=0;
+    arrangementClips=[];extraLayers=[];layer1=layerMetaNormalize(null,'Layer 1');masterTrack=masterTrackNormalize(null);playMode='pattern';songLoop=true;loopSec={on:false,start:0,end:0};patternCounter=0;
   }
   updateOctaveModeBtn();
   // Restore play-mode UI from loaded state
