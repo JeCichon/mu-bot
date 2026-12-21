@@ -342,6 +342,16 @@ body{background:var(--bg);font-family:'EB Garamond',serif;color:var(--text);min-
 .tl-ruler-label{position:absolute;top:6px;font-family:'Cinzel',serif;font-size:7px;color:rgba(201,169,110,.5);transform:translateX(-50%);white-space:nowrap;pointer-events:none;}
 /* Track area */
 #tl-lanes{display:block;}
+#tl-tempo{height:26px;position:relative;background:rgba(0,0,0,.28);border-bottom:1px solid rgba(201,169,110,.1);cursor:copy;flex-shrink:0;touch-action:none;user-select:none;}
+#tl-tempo .tf{position:absolute;top:0;height:100%;width:0;}
+#tl-tempo .tf-line{position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--gold);pointer-events:none;}
+#tl-tempo .tf-chip{position:absolute;left:3px;top:3px;font-family:'Cinzel',serif;font-size:9px;letter-spacing:.06em;padding:1px 6px;background:#1c1530;border:1px solid rgba(201,169,110,.5);color:var(--gold);border-radius:3px;cursor:ew-resize;white-space:nowrap;display:flex;align-items:center;gap:5px;}
+#tl-tempo .tf-chip:hover{border-color:var(--gold);background:#2a2046;}
+#tl-tempo .tf-chip input{width:48px;font:inherit;background:#0d0a1e;color:var(--text);border:1px solid var(--gold);border-radius:2px;padding:0 2px;}
+#tl-tempo .tf-x{display:none;cursor:pointer;opacity:.7;}
+#tl-tempo .tf-chip:hover .tf-x{display:inline;}
+#tl-tempo .tf-x:hover{opacity:1;color:#ff9a9a;}
+#tl-tempo .tf-base{position:absolute;left:3px;top:3px;font-family:'Cinzel',serif;font-size:9px;letter-spacing:.06em;padding:1px 6px;color:rgba(201,169,110,.55);border:1px dashed rgba(201,169,110,.25);border-radius:3px;pointer-events:auto;cursor:default;white-space:nowrap;}
 .tl-track{position:relative;height:62px;background:rgba(0,0,0,.25);border-bottom:1px solid rgba(201,169,110,.06);}
 #tl-lanes .tl-clips{position:absolute;top:2px;left:0;height:58px;display:flex;gap:0;}
 /* ── Clip base ── */
@@ -1174,6 +1184,7 @@ body.nl-dragging,body.nl-dragging *{cursor:ew-resize!important;user-select:none!
     <div id="tl-inner">
       <div id="tl-ruler"></div>
       <div id="tl-loopbar" title="Drag to set a loop section · drag edges to resize · double-click to clear"></div>
+      <div id="tl-tempo" title="Tempo line: click to drop a tempo flag · click a flag to type its BPM · drag to move · × or right-click to remove"></div>
       <div id="tl-lanes"></div>
       <div id="tl-resize-tip"></div>
       <div id="tl-ghost"><div class="gh-head"></div><div class="gh-line"></div><div class="gh-lbl"></div></div>
@@ -1799,7 +1810,7 @@ function requireAuth(){
   return true;
 }
 function currentSongPayload(){
-  return{bpm,step_count:patterns[activePatternIndex].stepCount,tracks:{channels,patterns,multiOctave:songMultiOctave,arrangementClips,extraLayers,layer1,playMode,songLoop,loopSection:loopSec,patternCounter,channelGroups,masterEq,masterTrack:{...masterTrack}},updated_at:new Date().toISOString()};
+  return{bpm,step_count:patterns[activePatternIndex].stepCount,tracks:{channels,patterns,multiOctave:songMultiOctave,arrangementClips,extraLayers,layer1,playMode,songLoop,loopSection:loopSec,patternCounter,channelGroups,masterEq,masterTrack:{...masterTrack},tempoFlags:tempoFlags.map(f=>({...f}))},updated_at:new Date().toISOString()};
 }
 
 // Every song the signed-in user owns, grouped into families (version
@@ -1928,7 +1939,7 @@ function applyLoadedSong(row){
   if(Array.isArray(row.tracks)){
     const migrated=migrateFlatTracks(row.tracks,row.step_count||16);
     channels=migrated.channels;patterns=migrated.patterns;
-    songMultiOctave=false;arrangementClips=[];extraLayers=[];layer1=layerMetaNormalize(null,'Layer 1');masterTrack=masterTrackNormalize(null);playMode='pattern';songLoop=true;loopSec={on:false,start:0,end:0};
+    songMultiOctave=false;arrangementClips=[];extraLayers=[];layer1=layerMetaNormalize(null,'Layer 1');masterTrack=masterTrackNormalize(null);tempoFlags=[];playMode='pattern';songLoop=true;loopSec={on:false,start:0,end:0};
   } else if(row.tracks&&row.tracks.channels&&row.tracks.patterns){
     channels=row.tracks.channels;patterns=row.tracks.patterns;
     songMultiOctave=row.tracks.multiOctave||false;
@@ -1936,7 +1947,7 @@ function applyLoadedSong(row){
     if(row.tracks.arrangementClips) arrangementClips=row.tracks.arrangementClips;
     else if(row.tracks.orderList) arrangementClips=migrateOrderListToClips(row.tracks.orderList,patterns);
     else arrangementClips=[];
-    extraLayers=layersNormalize(row.tracks.extraLayers);layer1=layerMetaNormalize(row.tracks.layer1,'Layer 1');masterTrack=masterTrackNormalize(row.tracks.masterTrack);
+    extraLayers=layersNormalize(row.tracks.extraLayers);layer1=layerMetaNormalize(row.tracks.layer1,'Layer 1');masterTrack=masterTrackNormalize(row.tracks.masterTrack);tempoLoad(row.tracks.tempoFlags);
     playMode=row.tracks.playMode||'pattern';
     songLoop=row.tracks.songLoop!==undefined?row.tracks.songLoop:true;loopSec=loopNormalize(row.tracks.loopSection);
     patternCounter=row.tracks.patternCounter||0;
@@ -1944,7 +1955,7 @@ function applyLoadedSong(row){
     masterEq=eqNormalize(row.tracks.masterEq);
   } else {
     channels=[];patterns=[newPattern('Pattern 1',16,[])];
-    songMultiOctave=false;arrangementClips=[];extraLayers=[];layer1=layerMetaNormalize(null,'Layer 1');masterTrack=masterTrackNormalize(null);playMode='pattern';songLoop=true;loopSec={on:false,start:0,end:0};
+    songMultiOctave=false;arrangementClips=[];extraLayers=[];layer1=layerMetaNormalize(null,'Layer 1');masterTrack=masterTrackNormalize(null);tempoFlags=[];playMode='pattern';songLoop=true;loopSec={on:false,start:0,end:0};
   }
   eqAfterLoad();
   backfillPatternColors(patterns);
@@ -2082,6 +2093,11 @@ function buildExportSlots(loops){
 }
 function calcExportDuration(slots){
   const TAIL=1.2;
+  if(slots.songLoops!==undefined){   // song: the same walk the renderer makes, step by step along the tempo line
+    const n=getTotalTimelineSteps();let one=0;
+    for(let i=0;i<n;i++) one+=60/tempoAtStep(i,bpm)/4;
+    return TAIL+one*slots.songLoops;
+  }
   let total=TAIL,curBpm=bpm;
   for(const sl of slots){
     if(!patterns[sl.patternIndex]&&!sl.rest) continue;
@@ -2317,7 +2333,7 @@ function clearForNewSong(){
   patterns=[newPattern('Pattern 1',16,channels)];
   activePatternIndex=0;
   currentSongId=null;currentSongName='';currentSongFamilyId=null;currentSongVersion=1;
-  songMultiOctave=true;arrangementClips=[];extraLayers=[];layer1=layerMetaNormalize(null,'Layer 1');masterTrack=masterTrackNormalize(null);channelGroups=[];playMode='pattern';songLoop=true;loopSec={on:false,start:0,end:0};patternCounter=0;
+  songMultiOctave=true;arrangementClips=[];extraLayers=[];layer1=layerMetaNormalize(null,'Layer 1');masterTrack=masterTrackNormalize(null);tempoFlags=[];channelGroups=[];playMode='pattern';songLoop=true;loopSec={on:false,start:0,end:0};patternCounter=0;
   masterEq=eqFresh();eqAfterLoad();
   updateOctaveModeBtn();updateSongNameDisplay();
   document.getElementById('play-mode-btn').textContent='◈ PATTERN';
@@ -5161,13 +5177,13 @@ let undoStack=[],redoStack=[];
 const MAX_HISTORY=60;
 let pendingGesture=null; // for slider/color-drag gestures (begin...commit)
 
-function snapshotState(){return JSON.stringify({bpm,channels,patterns,activePatternIndex,arrangementClips:JSON.parse(JSON.stringify(arrangementClips)),extraLayers:JSON.parse(JSON.stringify(extraLayers)),layer1:{...layer1},masterTrack:{...masterTrack},channelGroups:JSON.parse(JSON.stringify(channelGroups)),songMultiOctave,masterEq,loopSec});}
+function snapshotState(){return JSON.stringify({bpm,channels,patterns,activePatternIndex,arrangementClips:JSON.parse(JSON.stringify(arrangementClips)),extraLayers:JSON.parse(JSON.stringify(extraLayers)),layer1:{...layer1},masterTrack:{...masterTrack},tempoFlags:tempoFlags.map(f=>({...f})),channelGroups:JSON.parse(JSON.stringify(channelGroups)),songMultiOctave,masterEq,loopSec});}
 function restoreSnapshot(json){
   try{closeGradPopup();}catch(_){}   // (before the editor exists at start-up there is nothing to close)   // the editor points at objects the snapshot replaces
   const d=JSON.parse(json);
   bpm=d.bpm;channels=d.channels;patterns=d.patterns;activePatternIndex=d.activePatternIndex||0;
   if(d.arrangementClips) arrangementClips=d.arrangementClips;
-  extraLayers=layersNormalize(d.extraLayers);layer1=layerMetaNormalize(d.layer1,'Layer 1');masterTrack=masterTrackNormalize(d.masterTrack);tlLayer=0;
+  extraLayers=layersNormalize(d.extraLayers);layer1=layerMetaNormalize(d.layer1,'Layer 1');masterTrack=masterTrackNormalize(d.masterTrack);tempoLoad(d.tempoFlags);tlLayer=0;
   if(d.channelGroups) channelGroups=d.channelGroups; else channelGroups=[];
   if(d.songMultiOctave!==undefined){songMultiOctave=d.songMultiOctave;updateOctaveModeBtn();}
   masterEq=eqNormalize(d.masterEq);eqAfterLoad();
@@ -5445,15 +5461,33 @@ function getTotalTimelineSteps(){
 }
 // B3 tempo map: step -> BPM. For now it is read from Layer 1's clip tempos (a clip with no tempo of its own
 // follows the song tempo); past the end of Layer 1 the last tempo carries on. In B3d these become flags on the Master track.
+// B3d part 2: the tempo line. tempoFlags = [{step,bpm}] sorted by step: at each flag the tempo JUMPS to its bpm and stays there until the next flag.
+// Before the first flag the song tempo (the BPM box) rules. (A ramp between two flags can be added later as one more field on the flag.)
+let tempoFlags=[];
+function tempoFlagsNormalize(a){
+  if(!Array.isArray(a)) return[];
+  const out=a.map(f=>({step:Math.round(Number(f&&f.step)),bpm:Math.round(Number(f&&f.bpm)*10)/10})).filter(f=>isFinite(f.step)&&f.step>=0&&f.bpm>=20&&f.bpm<=400).sort((x,y)=>x.step-y.step);
+  return out.filter((f,i)=>i===0||f.step!==out[i-1].step);
+}
+// Songs saved before the tempo line carried a tempo on each clip of Layer 1; those become flags at the clips' starts (and the clip tempo is cleared). Nothing audible changes.
+function tempoMigrateFromClips(){
+  const flags=[];let pos=0,eff=bpm;
+  arrangementClips.forEach(c=>{
+    const t=c.tempo||bpm;if(t!==eff){flags.push({step:pos,bpm:t});eff=t;}
+    c.tempo=null;pos+=clipTotalLen(c);
+  });
+  return flags;
+}
+function tempoLoad(raw){tempoFlags=Array.isArray(raw)?tempoFlagsNormalize(raw):tempoFlagsNormalize(tempoMigrateFromClips());}
 function tempoAtStep(absStep,base){
-  const b=base||bpm;let pos=0;
-  for(let i=0;i<arrangementClips.length;i++){
-    const len=clipTotalLen(arrangementClips[i]);
-    if(absStep<pos+len) return arrangementClips[i].tempo||b;
-    pos+=len;
-  }
-  const last=arrangementClips[arrangementClips.length-1];
-  return (last&&last.tempo)||b;
+  let t=base||bpm;
+  for(let i=0;i<tempoFlags.length;i++){if(tempoFlags[i].step<=absStep) t=tempoFlags[i].bpm;else break;}
+  return t;
+}
+function tempoSecs(steps){   // seconds from the start to a timeline step, following the tempo line
+  let pos=0,t=bpm,secs=0;
+  for(let i=0;i<tempoFlags.length;i++){const f=tempoFlags[i];if(f.step>=steps) break;if(f.step>pos){secs+=(f.step-pos)*60/t/4;pos=f.step;}t=f.bpm;}
+  return secs+(steps-pos)*60/t/4;
 }
 // Everything that sounds at one timeline step, across all layers: [{layer,clip,clipIdx,patStep,pat}]
 function songSlotsAt(absStep){
@@ -5486,7 +5520,7 @@ function getClipAtStep(absStep,clips){
   return null;
 }
 function stepsToClockStr(steps,currentBpm){
-  const secs=steps*(60/(currentBpm||bpm)/4);
+  const secs=(tempoFlags.length&&(!currentBpm||currentBpm===bpm))?tempoSecs(steps):steps*(60/(currentBpm||bpm)/4);
   const m=Math.floor(secs/60),s=Math.floor(secs%60),ms=Math.floor((secs%1)*10);
   return`${m}:${String(s).padStart(2,'0')}.${ms}`;
 }
@@ -5515,7 +5549,14 @@ function setClipTrimEnd(idx,v){
   LC()[idx].trimEnd=Math.max(min,Math.min(pat.stepCount,v));
   renderTimeline();saveState();
 }
-function setClipTempo(idx,t){LC()[idx].tempo=(t&&t>=20&&t<=400)?t:null;renderTimeline();saveState();}
+function clipStartStep(idx){let pos=0;const cl=LC();for(let i=0;i<idx&&i<cl.length;i++) pos+=clipTotalLen(cl[i]);return pos;}
+function tempoFlagAt(step){const f=tempoFlags.find(x=>x.step===step);return f?f.bpm:null;}
+function setClipTempo(idx,t){   // the clip's BPM box now sets / clears a tempo flag at the clip's first step
+  const st=clipStartStep(idx);pushHistory();
+  tempoFlags=tempoFlags.filter(f=>f.step!==st);
+  if(t&&t>=20&&t<=400) tempoFlags.push({step:st,bpm:t});
+  tempoFlags.sort((a,b)=>a.step-b.step);renderTimeline();saveState();
+}
 function setClipOpacity(idx,v){LC()[idx].opacity=Math.max(0,Math.min(100,v));renderTimeline();saveState();}
 function breakApartClip(clipIdx,repIdx){
   // Splits the ghost repeat at repIdx into an independent copy
@@ -7299,6 +7340,67 @@ function tlAddRest(idx,n){
   selectedClips.clear();selectedClips.add(idx);
   renderTimeline();saveState();
 }
+function renderTempoLane(totalPx){
+  const el=document.getElementById('tl-tempo');if(!el) return;
+  el.innerHTML='';el.style.width=totalPx+'px';
+  const base=document.createElement('div');base.className='tf-base';base.textContent='♩ '+bpm;
+  base.title='The start tempo is the BPM box in the header. Flags after this change it.';el.appendChild(base);
+  tempoFlags.forEach((f,i)=>{
+    const d=document.createElement('div');d.className='tf';d.dataset.i=i;d.style.left=(f.step*tlPxPerStep)+'px';
+    d.innerHTML='<div class="tf-line"></div><div class="tf-chip" title="Click to type a BPM · drag to move · right-click or × to remove">♩ <span class="tf-v">'+f.bpm+'</span><span class="tf-x" title="Remove this flag">×</span></div>';
+    el.appendChild(d);
+  });
+}
+function tempoEditFlag(i){
+  const el=document.getElementById('tl-tempo');const f=tempoFlags[i];if(!el||!f) return;
+  const v=el.querySelector('.tf[data-i="'+i+'"] .tf-v');if(!v) return;
+  const inp=document.createElement('input');inp.type='number';inp.min=20;inp.max=400;inp.step=0.1;inp.value=f.bpm;
+  v.replaceWith(inp);inp.focus();inp.select();let done=false;
+  const end=ok=>{if(done) return;done=true;
+    const n=parseFloat(inp.value);
+    if(ok&&n>=20&&n<=400&&Math.round(n*10)/10!==f.bpm){pushHistory();f.bpm=Math.round(n*10)/10;saveState();}
+    renderTimeline();};
+  inp.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'){e.preventDefault();end(true);}else if(e.key==='Escape'){e.preventDefault();end(false);}});
+  inp.addEventListener('blur',()=>end(true));
+  inp.addEventListener('pointerdown',e=>e.stopPropagation());
+}
+function tempoRemoveFlag(i){if(!tempoFlags[i]) return;pushHistory();tempoFlags.splice(i,1);saveState();renderTimeline();}
+(function tempoLaneInit(){
+  const el=document.getElementById('tl-tempo');if(!el) return;
+  let drag=null;
+  el.addEventListener('pointerdown',e=>{
+    if(e.button!==0||e.target.tagName==='INPUT') return;
+    if(e.target.closest('.tf-x')||e.target.closest('.tf-base')) return;
+    const fl=e.target.closest('.tf');
+    if(fl){drag={i:+fl.dataset.i,x0:e.clientX,moved:false,el:fl};beginGesture();}
+    else drag={add:true,x0:e.clientX,step:Math.round(tlXToStep(e.clientX))};
+    el.setPointerCapture(e.pointerId);e.preventDefault();
+  });
+  el.addEventListener('pointermove',e=>{
+    if(!drag||drag.add) return;
+    if(Math.abs(e.clientX-drag.x0)>3) drag.moved=true;
+    if(!drag.moved) return;
+    const i=drag.i,lo=i>0?tempoFlags[i-1].step+1:1,hi=i<tempoFlags.length-1?tempoFlags[i+1].step-1:1e9;
+    const st=Math.max(lo,Math.min(hi,Math.round(tlXToStep(e.clientX))));
+    tempoFlags[i].step=st;drag.el.style.left=(st*tlPxPerStep)+'px';tlEdgeScroll(e);
+  });
+  const finish=(e,ok)=>{
+    if(!drag) return;const d=drag;drag=null;
+    if(d.add){
+      if(ok&&Math.abs(e.clientX-d.x0)<=3&&d.step>=1&&!tempoFlags.some(f=>f.step===d.step)){
+        pushHistory();tempoFlags.push({step:d.step,bpm:tempoAtStep(d.step)});tempoFlags.sort((a,b)=>a.step-b.step);
+        const idx=tempoFlags.findIndex(f=>f.step===d.step);saveState();renderTimeline();tempoEditFlag(idx);
+      }
+      return;
+    }
+    if(d.moved){commitGesture();saveState();renderTimeline();}
+    else{commitGesture();if(ok) tempoEditFlag(d.i);}
+  };
+  el.addEventListener('pointerup',e=>finish(e,true));
+  el.addEventListener('pointercancel',e=>finish(e,false));
+  el.addEventListener('click',e=>{const x=e.target.closest('.tf-x');if(x){const fl=x.closest('.tf');tempoRemoveFlag(+fl.dataset.i);}});
+  el.addEventListener('contextmenu',e=>{const fl=e.target.closest('.tf');e.preventDefault();if(fl) tempoRemoveFlag(+fl.dataset.i);});
+})();
 function renderLayerHeads(){
   const heads=document.getElementById('tl-heads');if(!heads) return;
   heads.innerHTML='';
@@ -7306,6 +7408,7 @@ function renderLayerHeads(){
   const mk=(cls,h)=>{const d=document.createElement('div');d.className=cls;if(h) d.style.height=h+'px';return d;};
   const sp1=mk('th-sp',ruler.offsetHeight||23);sp1.textContent='LAYERS';heads.appendChild(sp1);
   heads.appendChild(mk('th-sp th-sp2',loopbar.offsetHeight||15));
+  const spT=mk('th-sp th-spT',(document.getElementById('tl-tempo')||{}).offsetHeight||26);spT.textContent='TEMPO';heads.appendChild(spT);
   const n=1+extraLayers.length;
   for(let L=0;L<n;L++){
     const m=layerMeta(L);
@@ -7364,6 +7467,8 @@ function renderTimeline(){
       rulerEl.appendChild(lbl);
     }
   }
+
+  renderTempoLane(totalPx);
 
   // Lanes: one per layer, all on the same ruler
   lanesEl.innerHTML='';
@@ -7491,7 +7596,7 @@ function renderTimeline(){
   renderLayerHeads();
 
   // Playhead and drag ghost reach through every lane
-  const topH=(rulerEl.offsetHeight||23)+(document.getElementById('tl-loopbar').offsetHeight||15);
+  const topH=(rulerEl.offsetHeight||23)+(document.getElementById('tl-loopbar').offsetHeight||15)+((document.getElementById('tl-tempo')||{}).offsetHeight||0);
   const allH=topH+lanesEl.offsetHeight;
   const pl=document.getElementById('tl-playhead-line');if(pl) pl.style.height=Math.max(60,allH-12)+'px';
   const gl=document.querySelector('#tl-ghost .gh-line');if(gl) gl.style.height=Math.max(60,allH-12)+'px';
@@ -7591,7 +7696,7 @@ function populateClipStats(clipIdx){
   document.getElementById('csp-trim-start').value=clip.trimStart||0;
   const end=clip.trimEnd!=null?clip.trimEnd:(pat?pat.stepCount:16);
   document.getElementById('csp-trim-end').value=end;
-  document.getElementById('csp-bpm').value=clip.tempo||'';
+  document.getElementById('csp-bpm').value=tempoFlagAt(clipStartStep(clipIdx))||'';
   const opVal=clip.opacity!=null?clip.opacity:100;
   document.getElementById('csp-opacity').value=opVal;
   document.getElementById('csp-opacity-val').textContent=opVal+'%';
@@ -10715,7 +10820,7 @@ function updateAddTrackButton(){
 // ════════════════════════════════════════════════════════
 const SAVE_KEY='trico_seq_v11';
 function saveState(){
-  try{localStorage.setItem(SAVE_KEY,JSON.stringify({bpm,channels,patterns,activePatternIndex,currentSongId,currentSongName,currentSongFamilyId,currentSongVersion,songMultiOctave,arrangementClips,extraLayers,layer1,playMode,songLoop,loopSec,patternCounter,channelGroups,masterEq,masterTrack}));}catch(e){}
+  try{localStorage.setItem(SAVE_KEY,JSON.stringify({bpm,channels,patterns,activePatternIndex,currentSongId,currentSongName,currentSongFamilyId,currentSongVersion,songMultiOctave,arrangementClips,extraLayers,layer1,playMode,songLoop,loopSec,patternCounter,channelGroups,masterEq,masterTrack,tempoFlags}));}catch(e){}
 }
 function loadState(){
   try{
@@ -10730,7 +10835,7 @@ function loadState(){
       if(d.arrangementClips) arrangementClips=d.arrangementClips;
       else if(d.orderList) arrangementClips=migrateOrderListToClips(d.orderList,patterns);
       else arrangementClips=[];
-      extraLayers=layersNormalize(d.extraLayers);layer1=layerMetaNormalize(d.layer1,'Layer 1');masterTrack=masterTrackNormalize(d.masterTrack);
+      extraLayers=layersNormalize(d.extraLayers);layer1=layerMetaNormalize(d.layer1,'Layer 1');masterTrack=masterTrackNormalize(d.masterTrack);tempoLoad(d.tempoFlags);
       channelGroups=d.channelGroups||[];
       masterEq=eqNormalize(d.masterEq);
       playMode=d.playMode||'pattern';songLoop=d.songLoop!==undefined?d.songLoop:true;loopSec=loopNormalize(d.loopSec);
@@ -10745,7 +10850,7 @@ function loadState(){
     const d=JSON.parse(legacyRaw);bpm=d.bpm||120;
     const migrated=migrateFlatTracks(d.tracks||[],d.stepCount||16);
     channels=migrated.channels;patterns=migrated.patterns;activePatternIndex=0;
-    songMultiOctave=false;arrangementClips=[];extraLayers=[];layer1=layerMetaNormalize(null,'Layer 1');masterTrack=masterTrackNormalize(null);playMode='pattern';songLoop=true;loopSec={on:false,start:0,end:0};
+    songMultiOctave=false;arrangementClips=[];extraLayers=[];layer1=layerMetaNormalize(null,'Layer 1');masterTrack=masterTrackNormalize(null);tempoFlags=[];playMode='pattern';songLoop=true;loopSec={on:false,start:0,end:0};
     backfillPatternColors(patterns);
     document.getElementById('bpm-val').textContent=bpm;
     syncStepPresetUI();updateSongNameDisplay();updateOctaveModeBtn();
@@ -10763,7 +10868,7 @@ async function init(){
     channels=[newChannel(),newChannel(),newChannel(),newChannel()];
     patterns=[newPattern('Pattern 1',16,channels)];
     activePatternIndex=0;songMultiOctave=true;
-    arrangementClips=[];extraLayers=[];layer1=layerMetaNormalize(null,'Layer 1');masterTrack=masterTrackNormalize(null);playMode='pattern';songLoop=true;loopSec={on:false,start:0,end:0};patternCounter=0;
+    arrangementClips=[];extraLayers=[];layer1=layerMetaNormalize(null,'Layer 1');masterTrack=masterTrackNormalize(null);tempoFlags=[];playMode='pattern';songLoop=true;loopSec={on:false,start:0,end:0};patternCounter=0;
   }
   updateOctaveModeBtn();
   // Restore play-mode UI from loaded state
