@@ -4399,21 +4399,40 @@ function scheduleCardNote(n,t,dur,vol=0.8,octShift=0,effColor=null,pan=0,clipBpm
   }
 }
 
+const DRUM_NOISE_POOL=true,DRUM_NOISE_SECS=3,DRUM_NOISE_BANKS=new WeakMap();
+function drumNoiseBank(a){
+  let b=DRUM_NOISE_BANKS.get(a);
+  if(!b){
+    const n=Math.ceil(a.sampleRate*DRUM_NOISE_SECS);b=a.createBuffer(1,n,a.sampleRate);
+    const d=b.getChannelData(0);for(let i=0;i<n;i++) d[i]=Math.random()*2-1;
+    DRUM_NOISE_BANKS.set(a,b);
+  }
+  return b;
+}
 function scheduleDrumNote(slotIdx,t,vol=0.8,pan=0,channel=null){
   const a=getCtx();const p=DRUM_PARAMS[slotIdx];if(!p) return;
   const panner=a.createStereoPanner();panner.pan.value=Math.max(-1,Math.min(1,pan));panner.connect(layerOut(a,channel));
   // Noise component
-  const bufSamples=Math.ceil(a.sampleRate*(p.A+p.D+p.R+0.05));
-  const buf=a.createBuffer(1,bufSamples,a.sampleRate);
-  const data=buf.getChannelData(0);
-  for(let i=0;i<bufSamples;i++) data[i]=Math.random()*2-1;
-  const noise=a.createBufferSource();noise.buffer=buf;
+  // B3c: one shared bank of white noise per audio context (3 s); each hit plays from a random spot in it, so every hit still differs
+  // but no new buffer is allocated and filled per hit (that was most of the scheduling cost once many layers play together).
+  // Set DRUM_NOISE_POOL=false to go back to a fresh buffer per hit.
+  const noiseLen=p.A+p.D+p.R+0.06;
+  const noise=a.createBufferSource();
+  let noiseOff=0;
+  if(DRUM_NOISE_POOL){noise.buffer=drumNoiseBank(a);noiseOff=Math.random()*(DRUM_NOISE_SECS-noiseLen-0.01);}
+  else{
+    const bufSamples=Math.ceil(a.sampleRate*(p.A+p.D+p.R+0.05));
+    const buf=a.createBuffer(1,bufSamples,a.sampleRate);
+    const data=buf.getChannelData(0);
+    for(let i=0;i<bufSamples;i++) data[i]=Math.random()*2-1;
+    noise.buffer=buf;
+  }
   const filt=a.createBiquadFilter();filt.type='bandpass';filt.frequency.value=p.noiseF;filt.Q.value=p.noiseQ;
   const ng=a.createGain();ng.gain.setValueAtTime(0,t);
   ng.gain.linearRampToValueAtTime(vol*p.noiseVol,t+p.A);
   ng.gain.exponentialRampToValueAtTime(0.0001,t+p.A+p.D+p.R);
   noise.connect(filt);filt.connect(ng);ng.connect(panner);
-  noise.start(t);noise.stop(t+p.A+p.D+p.R+0.06);
+  noise.start(t,noiseOff);noise.stop(t+p.A+p.D+p.R+0.06);
   // Tone sweep (kick/snare/perc)
   if(p.tone){
     const osc=a.createOscillator(),og=a.createGain();
