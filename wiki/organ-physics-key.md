@@ -593,3 +593,23 @@ Two buttons in a row above the ribbon in the colour editor. Both are opt-in acti
 - **Fallbacks:** if a browser cannot run AudioWorklets (or its page is opened in a way that blocks them), LIMIT quietly uses SOFT instead and the panel says so. The worklet is loaded from a data: address, which works from a page opened straight from disk as well as from a web address.
 - **WEDGED:** the 5 ms look-ahead; the 12 ms switch fade; the 8× curve range; the preset values; the 3-second drum-noise bank (N21) unchanged.
 - **Next:** Compressor with sidechain (the COMP slot). It will use the same worklet pattern; the picker should list real layers as sidechain sources.
+
+---
+
+## N25 · B3f — The Compressor (Dec 24)
+
+**Metaphor.** A hand on a volume knob that turns the level down when the sound it *watches* gets loud. Normally it watches the mix itself. With a **sidechain** it watches something else (a channel or a layer) while turning down the whole mix, so a pad can breathe with the kick.
+
+**Where it sits.** EQ → **COMPRESSOR** → Master fader → Wall (fixed order, the classic EQ → comp → limiter). Master only for now. Justin's plan (Dec 24): after this phase, every channel gets its own EQ + compressor + limiter by default. Off = a plain wire (bit-for-bit identical to before; verified offline, also with EQ + limiter on).
+
+**Law.** Detector = max(|L|,|R|) per sample, in dB. Static curve with soft knee (standard quadratic knee). Gain reduction `g` moves toward its target with one pole: attack time when the target rises, release time when it falls (dG/dt = (target − G)/τ, the ΔtRTVI drag law, τ = inertia ÷ resistance). No look-ahead → **no delay**, timeline stays exact. AUTO makeup = −thr·(1 − 1/ratio) (brings a full-scale peak back to full scale). MIX blends dry and compressed (parallel). SC LOW-CUT is a 2nd-order high-pass on the watched signal only.
+
+**WEDGED (hand-picked):** every default and preset value; the 1-pole detector smoothing; the AUTO makeup rule; the slider ranges. The *reading* of attack/release as inertia ÷ resistance is an analogy (WEDGED), not a derivation.
+
+**Build.** AudioWorklet `trickno-comp` (same pattern as the Wall: data: URL, `processorOptions`, GR over the port, offline `__compReady`). Two inputs: the signal, and the watched signal. `masterComp={on,src,silent,thr,ratio,att,rel,knee,makeup,auto,mix,low}`; source `'mix'`, `'ch:<id>'` or `'ly:<id>'`. Every note routes through `compRoute(a,panner,channel)`, which also feeds the sidechain bus `C.sc` when the note belongs to the watched channel or layer; **SILENT TRIGGER** stops the watched source being heard in the mix. If the source is deleted the compressor quietly watches the mix again and the panel says so. UI: `#comp-panel` (shares `.mpanel` style with the Wall), `#ms-comp` button, GR text `#ms-cgr`. Presets: built-in (Glue, Punch, Parallel squeeze, Breathe, Hard duck) + user presets in localStorage `trico_comp_presets`. Saved with the song (`tracks.masterComp`), local save, undo, reset.
+
+**Checks (headless).** Off = diff 0 vs the build before. Sine at −10 dB, thr −20, ratio 4, no knee → 0.1393 peak (ideal steady 0.1334; the rest is the detector following the wave's ripple). Below threshold = untouched (0.0500). Sidechain: tone under threshold stays 0.1000 after the trigger, drops to 0.0209 during it. Song render: peak 0.311 → 0.233, same length. Live: worklet node present, GR readout moves, off restores. Panel, presets, undo, lost-source fallback and reload persistence all work; no page errors.
+
+**Not yet:** NOTES ducker (reads the score, zero lag), kick-only source, per-layer / per-channel compressors, rack drag-reorder.
+
+**Open:** Justin asked (N24) to hear SOFT `c` vs `ZENO` and be reminded.
