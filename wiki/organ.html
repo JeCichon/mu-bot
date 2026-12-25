@@ -1187,7 +1187,7 @@ body.nl-dragging,body.nl-dragging *{cursor:ew-resize!important;user-select:none!
       <button id="eq-adapt" title="ADAPTIVE Q: while lit, a bell gets narrower the more you boost or cut it (as many analog-style EQs do), so big moves stay focused instead of smearing. Applies to all bell bands.">ADAPT Q</button>
       <button id="eq-aud" title="AUDITION: while this is lit, holding a dot (dragging it) plays only what that band is working on: the slice around a bell or notch, or the part a cut removes. Nothing is changed or saved.">AUDITION</button>
       <button id="eq-view" title="Switch between the eight parametric BANDS and the COLOR wheel filter.">VIEW: BANDS</button>
-      <span class="an-grp"><span style="white-space:nowrap">PRESET</span><select id="eq-preset" title="Starting points. Choosing one fills the bands and switches the EQ on; your trim is kept. Every preset has a Stereo, a Mid/Side and a Left/Right version: you get the one for the MODE you are in. Undo brings back what you had."></select></span><button id="eq-psave" title="Save the current eight bands as a preset of your own (kept in this browser)">SAVE</button><button id="eq-pdel" title="Delete the selected preset of yours">DEL</button>
+      <span class="an-grp"><span style="white-space:nowrap">PRESET</span><select id="eq-preset" title="Starting points. Choosing a musician or game preset also sets the COMPRESSOR and the LIMITER (change any of them afterwards on their own). Choosing one fills the bands and switches the EQ on; your trim is kept. Every preset has a Stereo, a Mid/Side and a Left/Right version: you get the one for the MODE you are in. Undo brings back what you had."></select></span><button id="eq-psave" title="Save the current eight bands as a preset of your own (kept in this browser)">SAVE</button><button id="eq-pdel" title="Delete the selected preset of yours">DEL</button>
       <span>SCALE</span><input id="eq-scale" title="Scales every band's gain at once: 100% = as drawn, 0% = flat, 200% = double. Click and type, or scroll over it."><span>%</span>
       <span>TRIM</span><input id="eq-trim" title="Master output level in dB (0 = unchanged)"><span>DB</span><button id="eq-reset" title="Put all eight bands back to their starting values (and trim to 0)">RESET</button>
       <span class="an-sp" style="flex-basis:100%">Drag a dot: across = frequency, up/down = gain (or Q on cuts and notch). Alt-drag or scroll = Q. Shift = fine. Click a number to switch a band on or off.</span></div>
@@ -3581,6 +3581,7 @@ function eqInitUI(){
     masterEq.bands=bands;
     const first=bands.findIndex(b=>b.on);masterEq.sel=first>=0?first:0;
     if(wantOn&&!wasOn) eqSetOn(true); else eqStructural();
+    if(v.startsWith('b:')) charApplyDynamics(EQ_PRESETS[+v.split(':')[1]][1][+v.split(':')[2]][0]);   // the musician presets also set COMP + LIMITER
     eqSyncUI();saveState();
   });
   document.getElementById('eq-psave').addEventListener('click',()=>{
@@ -4979,6 +4980,29 @@ function compInit(){
     inp.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')fin(true);else if(e.key==='Escape')fin(false);});inp.addEventListener('blur',()=>fin(true));});
   $('cp-pdel').addEventListener('click',()=>{const v=ps.value;if(!v.startsWith('u:')) return;const up=compUserPresets();up.splice(+v.split(':')[1],1);compSaveUserPresets(up);compSyncUI();});
   compSyncUI();
+}
+// ═══ Character presets: the musician list also sets the COMPRESSOR and the LIMITER ═══════════════════════════════════════════════
+// Picking "Death Grips" in the EQ preset list sets the EQ bands, the compressor and the wall together, as one undo step. Afterwards each one is free to change on its own.
+// All values are WEDGED rough sketches of the general character of those records, not their real settings. The wall's LAW (c / zeno) is left as you have it, so you can compare.
+const CHAR_DYN={
+ 'Boards of Canada · warm faded tape':{c:{thr:-20,ratio:2,att:40,rel:300,knee:10,low:80},w:{mode:'soft',ceil:-3,drive:2}},
+ 'Autechre · cold and exact':{c:{thr:-16,ratio:2.5,att:5,rel:120,knee:2,low:100},w:{mode:'limit',ceil:-1,drive:0,rel:80}},
+ 'Death Grips · abrasive':{c:{thr:-26,ratio:8,att:2,rel:100,knee:2,low:60},w:{mode:'limit',ceil:-1,drive:9,rel:60}},
+ 'Deerhunter · Cryptograms (submerged)':{c:{thr:-24,ratio:3,att:30,rel:400,knee:12,low:50},w:{mode:'soft',ceil:-4,drive:3}},
+ 'Deerhunter · Rainwater Cassette (dubbed)':{c:{thr:-22,ratio:3,att:20,rel:250,knee:10,low:80},w:{mode:'soft',ceil:-3,drive:4}},
+ 'Deerhunter · Microcastle (warm haze)':{c:{thr:-20,ratio:2,att:35,rel:250,knee:10,low:60},w:{mode:'soft',ceil:-2,drive:2}},
+ 'Radiohead · cold and dark':{c:{thr:-18,ratio:3,att:15,rel:180,knee:6,low:80},w:{mode:'limit',ceil:-1,drive:2,rel:150}},
+ 'Tortoise · dry and roomy':{c:{thr:-12,ratio:1.5,att:30,rel:250,knee:12,low:40},w:{mode:'limit',ceil:-1,drive:0,rel:200}},
+ 'Scott Walker · dark and hollow':{c:{thr:-10,ratio:1.3,att:40,rel:400,knee:12,low:40},w:{mode:'limit',ceil:-1,drive:0,rel:500}},
+ '16-bit console (FF4 / 5 / 6 era)':{c:{thr:-16,ratio:3,att:1,rel:80,knee:0,low:40},w:{mode:'limit',ceil:-2,drive:4,rel:40}},
+ 'Metroid · hard squares':{c:{thr:-18,ratio:4,att:1,rel:80,knee:0,low:40},w:{mode:'limit',ceil:-1,drive:5,rel:50}},
+ 'Tape loop · worn reel':{c:{thr:-20,ratio:2.5,att:25,rel:300,knee:10,low:60},w:{mode:'soft',ceil:-3,drive:3}}
+};
+function charApplyDynamics(name){   // call after pushHistory()
+  const d=CHAR_DYN[name];if(!d) return false;
+  masterComp=compNormalize({...masterComp,...d.c,on:true,auto:true,src:'mix',silent:false,mix:100});
+  masterWall=wallNormalize({...masterWall,...d.w,on:true});
+  compApplyLive(true);wallApplyLive(true);compSyncUI();wallSyncUI();return true;
 }
 // Voices now: every oscillator / noise burst that is sounding at this moment (live playback only)
 const VOICE_LOG=[];
