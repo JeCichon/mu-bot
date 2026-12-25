@@ -602,7 +602,7 @@ Two buttons in a row above the ribbon in the colour editor. Both are opt-in acti
 
 **Where it sits.** EQ → **COMPRESSOR** → Master fader → Wall (fixed order, the classic EQ → comp → limiter). Master only for now. Justin's plan (Dec 24): after this phase, every channel gets its own EQ + compressor + limiter by default. Off = a plain wire (bit-for-bit identical to before; verified offline, also with EQ + limiter on).
 
-**Law.** Detector = max(|L|,|R|) per sample, in dB. Static curve with soft knee (standard quadratic knee). Gain reduction `g` moves toward its target with one pole: attack time when the target rises, release time when it falls (dG/dt = (target − G)/τ, the ΔtRTVI drag law, τ = inertia ÷ resistance). No look-ahead → **no delay**, timeline stays exact. AUTO makeup = −thr·(1 − 1/ratio) (brings a full-scale peak back to full scale). MIX blends dry and compressed (parallel). SC LOW-CUT is a 2nd-order high-pass on the watched signal only.
+**Law.** Detector = max(|L|,|R|) per sample, in dB. Static curve with soft knee (standard quadratic knee). Gain reduction `g` moves toward its target with one pole: attack time when the target rises, release time when it falls (dG/dt = (target − G)/τ, the ΔtRTVI drag law, τ = inertia ÷ resistance). No look-ahead → **no delay**, timeline stays exact. AUTO makeup = loudness match (see N26). MIX blends dry and compressed (parallel). SC LOW-CUT is a 2nd-order high-pass on the watched signal only.
 
 **WEDGED (hand-picked):** every default and preset value; the 1-pole detector smoothing; the AUTO makeup rule; the slider ranges. The *reading* of attack/release as inertia ÷ resistance is an analogy (WEDGED), not a derivation.
 
@@ -613,3 +613,8 @@ Two buttons in a row above the ribbon in the colour editor. Both are opt-in acti
 **Not yet:** NOTES ducker (reads the score, zero lag), kick-only source, per-layer / per-channel compressors, rack drag-reorder.
 
 **Open:** Justin asked (N24) to hear SOFT `c` vs `ZENO` and be reminded.
+
+## N26 · B3f fixes (Dec 25)
+- **Rack order on the strip** now reads EQ · COLOR · **COMP** · **LIMITER**, matching the audio order (it already was EQ → comp → fader → wall). The GR readouts have fixed-width slots (and VOICES a minimum width), so no button moves while numbers change (Justin's video showed COMP jumping).
+- **AUTO makeup is now a loudness match.** Old rule gave back −thr·(1−1/ratio) dB (Glue: +9 dB) to everything, which made Glue about 8 dB louder on the test song while barely compressing (crest 14.6 → 15.1 dB). New rule: the worklet gives back the *average* gain reduction with a 2 s memory (WEDGED: the 2 s). Glue on the test song: rms −24.7 dB → −25.0 dB. Manual makeup is unchanged; the panel shows "auto"; the curve picture draws auto as 0.
+- Justin's note: he is not sure how to judge compressor/limiter sound; wants patience and plain explanations. Open ideas from him: should the comp/limiter stay on while composing (answer given: build with them off or on as an effect, judge with level-matched A/B); a per-band list for comp/limiter like the EQ's band list (multiband) — ask what he means before building.

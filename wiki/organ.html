@@ -53,8 +53,8 @@ body{background:var(--bg);font-family:'EB Garamond',serif;color:var(--text);min-
 #master-strip .ms-btn.on{background:rgba(190,60,60,.35);border-color:#c04a4a;color:#ffd6d6;}
 #master-strip .ms-dev.on{background:var(--gf);border-color:var(--gold);color:var(--gold);}
 #master-strip .ms-empty{opacity:.35;border-style:dashed;}
-#master-strip #ms-cgr{font-size:9px;letter-spacing:.08em;color:rgba(224,184,74,.85);}
-#master-strip #ms-gr{font-size:9px;letter-spacing:.08em;color:rgba(224,184,74,.85);min-width:0;}
+#master-strip #ms-cgr{font-size:9px;letter-spacing:.08em;color:rgba(224,184,74,.85);display:inline-block;width:62px;white-space:nowrap;font-variant-numeric:tabular-nums;}
+#master-strip #ms-gr{font-size:9px;letter-spacing:.08em;color:rgba(224,184,74,.85);display:inline-block;width:62px;white-space:nowrap;font-variant-numeric:tabular-nums;}
 .mpanel{position:fixed;z-index:9000;display:none;width:330px;background:#120d24;border:1px solid var(--gold);border-radius:6px;padding:10px 12px;box-shadow:0 10px 30px rgba(0,0,0,.6);font-family:'Cinzel',serif;color:var(--text);}
 .mpanel.show{display:block;}
 .mpanel .wl-h{display:flex;align-items:center;gap:8px;margin-bottom:8px;}
@@ -72,7 +72,7 @@ body{background:var(--bg);font-family:'EB Garamond',serif;color:var(--text);min-
 .mpanel .wl-note{font-family:'Cormorant Garamond',serif;font-size:12px;line-height:1.35;color:rgba(230,222,245,.7);margin-top:7px;letter-spacing:0;}
 .mpanel{width:330px;}
 #comp-panel .wl-r .lb{width:64px;}
-#master-strip #ms-voices{font-size:10px;letter-spacing:.14em;color:rgba(201,169,110,.6);}
+#master-strip #ms-voices{display:inline-block;min-width:92px;white-space:nowrap;font-variant-numeric:tabular-nums;font-size:10px;letter-spacing:.14em;color:rgba(201,169,110,.6);}
 #master-strip #ms-voices b{color:rgba(230,222,245,.85);font-weight:normal;display:inline-block;min-width:30px;}
 #master-strip.muted{opacity:.85;}
 #pattern-chips{flex-wrap:wrap;overflow-x:hidden;overflow-y:auto;max-height:86px;min-width:220px;align-content:flex-start;padding-bottom:0;}
@@ -1115,7 +1115,7 @@ body.nl-dragging,body.nl-dragging *{cursor:ew-resize!important;user-select:none!
   <div class="wl-r"><span class="lb">ATTACK</span><input type="range" id="cp-att" min="0" max="1000" step="1"><b id="cp-att-v"></b></div>
   <div class="wl-r"><span class="lb">RELEASE</span><input type="range" id="cp-rel" min="0" max="1000" step="1"><b id="cp-rel-v"></b></div>
   <div class="wl-r"><span class="lb">KNEE</span><input type="range" id="cp-knee" min="0" max="24" step="0.1"><b id="cp-knee-v"></b></div>
-  <div class="wl-r"><span class="lb">MAKEUP</span><input type="range" id="cp-mk" min="-12" max="24" step="0.1"><b id="cp-mk-v"></b><button id="cp-auto" class="tb" title="AUTO brings a full-scale peak back up to full scale">AUTO</button></div>
+  <div class="wl-r"><span class="lb">MAKEUP</span><input type="range" id="cp-mk" min="-12" max="24" step="0.1"><b id="cp-mk-v"></b><button id="cp-auto" class="tb" title="AUTO keeps the song at the same loudness: it gives back, with a 2-second memory, the average amount the compressor takes off">AUTO</button></div>
   <div class="wl-r"><span class="lb">MIX</span><input type="range" id="cp-mix" min="0" max="100" step="1"><b id="cp-mix-v"></b></div>
   <div class="wl-r"><span class="lb">SC LOW-CUT</span><input type="range" id="cp-low" min="0" max="1000" step="1"><b id="cp-low-v"></b></div>
   <div class="wl-r"><span class="lb">TAKING OFF</span><div class="wl-gr"><div id="cp-gr-f"></div></div><b id="cp-gr-v">0.0</b><span>dB</span></div>
@@ -1131,10 +1131,10 @@ body.nl-dragging,body.nl-dragging *{cursor:ew-resize!important;user-select:none!
   <span class="ctl-lbl">RACK</span>
   <button id="ms-eq" class="tb ms-dev" title="Master EQ (lit = on). Opens it in the Analyzer.">EQ</button>
   <button id="ms-col" class="tb ms-dev" title="Color filter (lit = on). Opens it in the Analyzer's EQ, color view.">COLOR</button>
-  <button id="ms-wall" class="tb ms-dev" title="The Wall (limiter): a ceiling nothing can pass. Lit = on. Click for its panel.">LIMITER</button>
-  <span id="ms-gr" title="How many dB the wall is taking off right now"></span>
   <button id="ms-comp" class="tb ms-dev" title="The Compressor, with sidechain. Lit = on. Click for its panel.">COMP</button>
   <span id="ms-cgr" title="How many dB the compressor is taking off right now"></span>
+  <button id="ms-wall" class="tb ms-dev" title="The Wall (limiter): a ceiling nothing can pass. Lit = on. Click for its panel.">LIMITER</button>
+  <span id="ms-gr" title="How many dB the wall is taking off right now"></span>
   <span class="ms-sep"></span>
   <span id="ms-voices" title="Voices now: oscillators and noise bursts sounding at this moment. Each note is one or two; each drum hit is one or two.">VOICES <b>0</b></span>
 </div>
@@ -4831,26 +4831,27 @@ function compNormalize(o){
 }
 const COMP_SRC=`
 class CompProc extends AudioWorkletProcessor{
-  constructor(opt){super();const po=(opt&&opt.processorOptions)||{};this.p={on:false,thr:-18,ratio:4,knee:6,att:10,rel:150,mk:0,mix:1};this.set(po);this.on=!!po.on;this.g=0;this.mx=0;this.cnt=0;
-    this.port.onmessage=e=>{const m=e.data;const was=this.on;this.set(m);if(m.on!==undefined){this.on=!!m.on;if(this.on&&!was)this.g=0;}};}
-  set(m){const p=this.p;for(const k in m){if(k!=='on')p[k]=m[k];}this.ac=Math.exp(-1/(Math.max(0.00005,p.att/1000)*sampleRate));this.rc=Math.exp(-1/(Math.max(0.001,p.rel/1000)*sampleRate));}
+  constructor(opt){super();const po=(opt&&opt.processorOptions)||{};this.p={on:false,thr:-18,ratio:4,knee:6,att:10,rel:150,mk:0,auto:false,mix:1};this.set(po);this.on=!!po.on;this.g=0;this.av=0;this.mx=0;this.cnt=0;
+    this.port.onmessage=e=>{const m=e.data;const was=this.on;this.set(m);if(m.on!==undefined){this.on=!!m.on;if(this.on&&!was){this.g=0;this.av=0;}}};}
+  set(m){const p=this.p;for(const k in m){if(k!=='on')p[k]=m[k];}this.ac=Math.exp(-1/(Math.max(0.00005,p.att/1000)*sampleRate));this.rc=Math.exp(-1/(Math.max(0.001,p.rel/1000)*sampleRate));this.ae=Math.exp(-1/(2*sampleRate));}
   process(inp,outp){const o=outp[0];if(!o||!o.length) return true;const x=inp[0];
     if(!this.on||!x||!x.length){for(let c=0;c<o.length;c++)o[c].fill(0);return true;}
     const s=(inp[1]&&inp[1].length)?inp[1]:x,xl=x[0],xr=x.length>1?x[1]:x[0],sl=s[0],sr=s.length>1?s[1]:s[0],ol=o[0],or=o.length>1?o[1]:null,n=xl.length;
-    const p=this.p,T=p.thr,R=p.ratio,W=p.knee,k=1/R-1,mk=p.mk,mix=p.mix,ac=this.ac,rc=this.rc;let g=this.g;
+    const p=this.p,T=p.thr,R=p.ratio,W=p.knee,k=1/R-1,au=p.auto,mk0=p.mk,mix=p.mix,ac=this.ac,rc=this.rc,ae=this.ae;let g=this.g,av=this.av;
     for(let i=0;i<n;i++){
       const lv=Math.max(Math.abs(sl[i]),Math.abs(sr[i]),1e-9),db=8.685889638*Math.log(lv);   // 20·log10
       const d=db-T;let c;if(2*d<-W)c=0;else if(2*Math.abs(d)<=W)c=k*(d+W/2)*(d+W/2)/(2*(W||1e-9));else c=k*d;
       const r=-c;g=r>g?ac*g+(1-ac)*r:rc*g+(1-rc)*r;if(g>this.mx)this.mx=g;
+      av=ae*av+(1-ae)*g;const mk=au?Math.min(12,av):mk0;   // AUTO = loudness match: give back the average amount taken off (2 s memory)
       const gain=Math.exp((mk-g)*0.11512925465);const m=mix*gain+(1-mix);
       ol[i]=xl[i]*m;if(or)or[i]=xr[i]*m;
     }
-    this.g=g;if((this.cnt+=n)>=2048){this.port.postMessage(this.mx);this.cnt=0;this.mx=0;}
+    this.g=g;this.av=av;if((this.cnt+=n)>=2048){this.port.postMessage(this.mx);this.cnt=0;this.mx=0;}
     return true;}
 }
 registerProcessor('trickno-comp',CompProc);`;
-function compMakeupDb(){const c=masterComp;return c.auto?Math.max(0,-c.thr*(1-1/c.ratio)):c.makeup;}   // AUTO: brings a full-scale peak back to full scale
-function compParams(){const c=masterComp;return{on:c.on,thr:c.thr,ratio:c.ratio,knee:c.knee,att:c.att,rel:c.rel,mk:compMakeupDb(),mix:c.mix/100};}
+function compMakeupDb(){return masterComp.auto?0:masterComp.makeup;}   // AUTO is worked out live inside the worklet (loudness match); the curve picture shows it as 0
+function compParams(){const c=masterComp;return{on:c.on,thr:c.thr,ratio:c.ratio,knee:c.knee,att:c.att,rel:c.rel,mk:c.makeup,auto:c.auto,mix:c.mix/100};}
 function layerIdOf(i){return i===0?'L0':(extraLayers[i-1]&&extraLayers[i-1].id);}
 function compSrcValid(src){src=src||masterComp.src;if(src==='mix') return true;const id=src.slice(3);return src.startsWith('ch:')?channels.some(c=>c.id===id):(id==='L0'||extraLayers.some(l=>l.id===id));}
 function compFor(a){return a.__comp||null;}
@@ -4918,7 +4919,7 @@ function compSyncUI(){
   $('cp-att').value=logInv(c.att,0.1,100);$('cp-att-v').textContent=(c.att<10?c.att.toFixed(1):Math.round(c.att))+' ms';
   $('cp-rel').value=logInv(c.rel,10,1000);$('cp-rel-v').textContent=c.rel+' ms';
   $('cp-knee').value=c.knee;$('cp-knee-v').textContent=c.knee.toFixed(1)+' dB';
-  $('cp-auto').classList.toggle('on',c.auto);$('cp-mk').value=c.auto?compMakeupDb():c.makeup;$('cp-mk').disabled=c.auto;$('cp-mk-v').textContent=(compMakeupDb()>=0?'+':'')+compMakeupDb().toFixed(1)+' dB';
+  $('cp-auto').classList.toggle('on',c.auto);$('cp-mk').value=c.makeup;$('cp-mk').disabled=c.auto;$('cp-mk-v').textContent=c.auto?'auto':((c.makeup>=0?'+':'')+c.makeup.toFixed(1)+' dB');
   $('cp-mix').value=c.mix;$('cp-mix-v').textContent=c.mix+' %';
   $('cp-low').value=logInv(c.low,20,500);$('cp-low-v').textContent=c.low<=20?'off':c.low+' Hz';
   const ps=$('cp-preset'),cur=JSON.stringify(compPresetKeys.map(k=>c[k]));let h='<option value="c">— custom —</option>';
@@ -4955,7 +4956,7 @@ function compInit(){
   addEventListener('resize',()=>{if($('comp-panel').classList.contains('show')) place();});
   const chg=fn=>{pushHistory();fn();compApplyLive(true);compSyncUI();saveState();};
   $('cp-on').addEventListener('click',()=>chg(()=>{masterComp.on=!masterComp.on;}));
-  $('cp-auto').addEventListener('click',()=>chg(()=>{if(masterComp.auto){masterComp.makeup=Math.round(compMakeupDb()*10)/10;}masterComp.auto=!masterComp.auto;}));
+  $('cp-auto').addEventListener('click',()=>chg(()=>{masterComp.auto=!masterComp.auto;}));
   $('cp-silent').addEventListener('click',()=>chg(()=>{masterComp.silent=!masterComp.silent;}));
   $('cp-src').addEventListener('change',()=>chg(()=>{masterComp.src=$('cp-src').value;}));
   const sl=(id,key,conv,dflt)=>{let gest=false;const el=$(id);
