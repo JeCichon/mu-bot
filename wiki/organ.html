@@ -255,6 +255,11 @@ body{background:var(--bg);font-family:'EB Garamond',serif;color:var(--text);min-
 .track-row.is-dimmed .fx-labbar{opacity:.52;transition:opacity .22s;}
 .fx-lab-btn{width:100%;display:flex;align-items:center;gap:7px;padding:6px 8px;cursor:pointer;background:rgba(0,0,0,.4);border:1px solid rgba(201,169,110,.3);color:rgba(201,169,110,.6);border-radius:3px;font-family:'Cinzel',serif;font-size:11px;letter-spacing:.09em;transition:all .15s;}
 .fx-chain{display:flex;gap:4px;margin-bottom:4px;}
+.fx-body{display:flex;align-items:center;gap:6px;margin-bottom:4px;}
+.fx-body-l{font-size:9px;letter-spacing:.12em;color:rgba(201,169,110,.7);}
+.fx-body input{flex:1;min-width:0;}
+.fx-body input.dim{opacity:.45;}
+.fx-body-v{font-size:9px;min-width:34px;text-align:right;color:rgba(201,169,110,.85);}
 .fx-chain-btn{flex:1;padding:2px 4px;font-size:9px;letter-spacing:.12em;}
 .fx-chain-btn.on{background:var(--gf);border-color:var(--gold);color:var(--gold);}
 .fx-lab-btn:hover{border-color:rgba(201,169,110,.65);color:var(--gold);}
@@ -1032,7 +1037,7 @@ body.nl-dragging,body.nl-dragging *{cursor:ew-resize!important;user-select:none!
 <div id="organ-sticky-header">
 <div id="bar">
   <div id="title-wrap">
-    <h1>TRICKNO · ORGAN <span id="app-version" title="Which build of the organ this is. The number matches the section in the physics key and the commit message.">N30 · Dec 26</span></h1>
+    <h1>TRICKNO · ORGAN <span id="app-version" title="Which build of the organ this is. The number matches the section in the physics key and the commit message.">N31 · Dec 26</span></h1>
     <span id="current-song-name" class="unsaved">· Untitled — unsaved</span>
   </div>
   <div class="sep"></div>
@@ -1132,6 +1137,7 @@ body.nl-dragging,body.nl-dragging *{cursor:ew-resize!important;user-select:none!
   <div class="ms-grp" title="Master balance: moves the picture left or right by turning the other side down (nothing is moved or mixed). Double-click for centre."><span class="ctl-lbl">PAN</span><input type="range" id="ms-pan" min="-100" max="100" step="1" value="0"><b id="ms-pan-v">C</b></div>
   <button id="ms-mute" class="tb ms-btn" title="Silence everything at the speakers. Meters and the spectrum go quiet too, since they read what leaves the Master.">M</button>
   <span class="ms-sep"></span>
+  <select id="ms-char" style="width:112px;max-width:112px;font-size:10px;padding:2px 3px;background:rgba(0,0,0,.45);color:var(--gold);border:1px solid var(--border);font-family:inherit;letter-spacing:.06em;" title="CHARACTER: sets the EQ, the compressor and the limiter together, in the style of a musician, a console or a tape. Each can then be changed on its own, or given a different musician from its own panel."><option value="">CHARACTER…</option></select>
   <span class="ctl-lbl">RACK</span>
   <button id="ms-eq" class="tb ms-dev" title="Master EQ (lit = on). Opens it in the Analyzer.">EQ</button>
   <button id="ms-col" class="tb ms-dev" title="Color filter (lit = on). Opens it in the Analyzer's EQ, color view.">COLOR</button>
@@ -1191,7 +1197,7 @@ body.nl-dragging,body.nl-dragging *{cursor:ew-resize!important;user-select:none!
       <button id="eq-adapt" title="ADAPTIVE Q: while lit, a bell gets narrower the more you boost or cut it (as many analog-style EQs do), so big moves stay focused instead of smearing. Applies to all bell bands.">ADAPT Q</button>
       <button id="eq-aud" title="AUDITION: while this is lit, holding a dot (dragging it) plays only what that band is working on: the slice around a bell or notch, or the part a cut removes. Nothing is changed or saved.">AUDITION</button>
       <button id="eq-view" title="Switch between the eight parametric BANDS and the COLOR wheel filter.">VIEW: BANDS</button>
-      <span class="an-grp"><span style="white-space:nowrap">PRESET</span><select id="eq-preset" title="Starting points. Choosing a musician or game preset also sets the COMPRESSOR and the LIMITER (change any of them afterwards on their own). Choosing one fills the bands and switches the EQ on; your trim is kept. Every preset has a Stereo, a Mid/Side and a Left/Right version: you get the one for the MODE you are in. Undo brings back what you had."></select><select id="eq-flavor" title="Which limiter the musician presets use. AS WRITTEN = each preset's own choice. CLASSIC = the look-ahead limiter. LIGHT c / LIGHT ZENO = the physics curves. Changing this re-applies the limiter of the last musician you picked, so you can hear the same character three ways." style="max-width:118px"><option value="w">LIMITER: as written</option><option value="classic">LIMITER: classic</option><option value="c">LIMITER: light c</option><option value="zeno">LIMITER: light Zeno</option></select></span><button id="eq-psave" title="Save the current eight bands as a preset of your own (kept in this browser)">SAVE</button><button id="eq-pdel" title="Delete the selected preset of yours">DEL</button>
+      <span class="an-grp"><span style="white-space:nowrap">PRESET</span><select id="eq-preset" title="Starting points. Sets the EQ bands only (the CHARACTER picker on the Master strip sets EQ + compressor + limiter together). Choosing one fills the bands and switches the EQ on; your trim is kept. Every preset has a Stereo, a Mid/Side and a Left/Right version: you get the one for the MODE you are in. Undo brings back what you had."></select><select id="eq-flavor" title="Which limiter the musician presets use. AS WRITTEN = each preset's own choice. CLASSIC = the look-ahead limiter. LIGHT c / LIGHT ZENO = the physics curves. Changing this re-applies the limiter of the last musician you picked, so you can hear the same character three ways." style="max-width:118px"><option value="w">LIMITER: as written</option><option value="classic">LIMITER: classic</option><option value="c">LIMITER: light c</option><option value="zeno">LIMITER: light Zeno</option></select></span><button id="eq-psave" title="Save the current eight bands as a preset of your own (kept in this browser)">SAVE</button><button id="eq-pdel" title="Delete the selected preset of yours">DEL</button>
       <span>SCALE</span><input id="eq-scale" title="Scales every band's gain at once: 100% = as drawn, 0% = flat, 200% = double. Click and type, or scroll over it."><span>%</span>
       <span>TRIM</span><input id="eq-trim" title="Master output level in dB (0 = unchanged)"><span>DB</span><button id="eq-reset" title="Put all eight bands back to their starting values (and trim to 0)">RESET</button>
       <span class="an-sp" style="flex-basis:100%">Drag a dot: across = frequency, up/down = gain (or Q on cuts and notch). Alt-drag or scroll = Q. Shift = fine. Click a number to switch a band on or off.</span></div>
@@ -3549,7 +3555,14 @@ function eqPresetSync(){
   if([...sel.options].some(o=>o.value===v)) sel.value=v;else sel.value='c';
   const del=document.getElementById('eq-pdel');if(del) del.disabled=!sel.value.startsWith('u:');
 }
-function charFlavorInit(){
+function charPickerFill(){
+  const sel=document.getElementById('ms-char');if(!sel||sel.__filled) return;sel.__filled=true;let h='<option value="">CHARACTER…</option>';
+  EQ_PRESETS.forEach(([g,l],gi)=>{const rows=l.map((pr,i)=>[pr[0],i]).filter(([n])=>CHAR_DYN[n]);if(rows.length) h+='<optgroup label="'+g.replace(/·.*$/,'').trim()+'">'+rows.map(([n,i])=>'<option value="'+gi+':'+i+'">'+n+'</option>').join('')+'</optgroup>';});
+  sel.innerHTML=h;
+  sel.addEventListener('change',()=>{const v=sel.value;if(!v) return;const eqs=document.getElementById('eq-preset'),o=[...eqs.options].find(x=>x.value==='b:'+v);sel.value='';
+    if(!o) return;eqs.value=o.value;CHAR_ALL=true;try{eqs.dispatchEvent(new Event('change'));}finally{CHAR_ALL=false;}});
+}
+function charFlavorInit(){charPickerFill();
   const sel=document.getElementById('eq-flavor');if(!sel||sel.__init) return;sel.__init=true;
   sel.addEventListener('change',()=>{CHAR_FLAVOR=sel.value;if(!CHAR_LAST||!CHAR_DYN[CHAR_LAST]) return;
     pushHistory();const d=CHAR_DYN[CHAR_LAST];CPT=null;WLT=null;masterWall=wallNormalize({...masterWall,...charWall(d.w),on:true});wallApplyLive(true);wallSyncUI();saveState();});
@@ -3595,7 +3608,7 @@ function eqInitUI(){charFlavorInit();
     masterEq.bands=bands;
     const first=bands.findIndex(b=>b.on);masterEq.sel=first>=0?first:0;
     if(wantOn&&!wasOn) eqSetOn(true); else eqStructural();
-    if(v.startsWith('b:')) charApplyDynamics(EQ_PRESETS[+v.split(':')[1]][1][+v.split(':')[2]][0]);   // the musician presets also set COMP + LIMITER
+    if(v.startsWith('b:')&&CHAR_ALL) charApplyDynamics(EQ_PRESETS[+v.split(':')[1]][1][+v.split(':')[2]][0]);   // only the CHARACTER picker sets COMP + LIMITER too
     eqSyncUI();saveState();
   });
   document.getElementById('eq-psave').addEventListener('click',()=>{
@@ -4773,6 +4786,7 @@ function wallSyncUI(){
   const ps=$('wl-preset'),cur=JSON.stringify([w.mode,w.law,w.ceil,w.drive,w.rel]);
   let h='<option value="c">— custom —</option>';
   WALL_PRESETS.forEach(([grp,l],gi)=>{h+='<optgroup label="'+grp+'">'+l.map(([n],i)=>'<option value="b:'+gi+':'+i+'">'+n+'</option>').join('')+'</optgroup>';});
+  h+='<optgroup label="Musicians (limiter only)">'+Object.keys(CHAR_DYN).map(n=>'<option value="m:'+n+'">'+n+'</option>').join('')+'</optgroup>';
   const up=wallUserPresets();if(up.length) h+='<optgroup label="Your presets">'+up.map((p,i)=>'<option value="u:'+i+'">'+p.name.replace(/</g,'&lt;')+'</option>').join('')+'</optgroup>';
   ps.innerHTML=h;let v='c';
   WALL_PRESETS.forEach(([,l],gi)=>l.forEach(([,p],i)=>{if(JSON.stringify([p.mode,p.law,p.ceil,p.drive,p.rel])===cur) v='b:'+gi+':'+i;}));
@@ -4822,6 +4836,7 @@ function wallInit(){
   const ps=$('wl-preset');
   ps.addEventListener('change',()=>{
     const v=ps.value;if(v==='c') return;let p=null;
+    if(v.startsWith('m:')){const d=CHAR_DYN[v.slice(2)];if(d){pushHistory();const w=WLT?charSoftFrom(d.w.mode==='limit'?{...d.w,law:(CHAR_FLAVOR==='zeno'?'zeno':'c')}:d.w):charWall(d.w);WSset(wallNormalize({...WS(),...w,on:true}));wallApplyLive(true);wallSyncUI();saveState();}return;}
     if(v.startsWith('b:')) p=WALL_PRESETS[+v.split(':')[1]][1][+v.split(':')[2]][1]; else p=wallUserPresets()[+v.split(':')[1]];
     if(!p){wallSyncUI();return;}
     pushHistory();const on=WS().on;WSset(wallNormalize({...p,on:true}));wallApplyLive(true);wallSyncUI();saveState();
@@ -4848,7 +4863,7 @@ function CS(){if(CPT){const ch=chById(CPT);if(ch) return chDyn(ch).comp;CPT=null
 function CSset(o){if(CPT){const ch=chById(CPT);if(ch){chDyn(ch);ch.dyn.comp=o;return;}}masterComp=o;}
 function WS(){if(WLT){const ch=chById(WLT);if(ch) return chDyn(ch).wall;WLT=null;}return masterWall;}
 function WSset(o){if(WLT){const ch=chById(WLT);if(ch){chDyn(ch);o.mode='soft';ch.dyn.wall=o;return;}}masterWall=o;}
-function chDynSyncButtons(){document.querySelectorAll('[data-dynch]').forEach(b=>{const ch=chById(b.dataset.dynch);if(!ch) return;const d=chDyn(ch);b.classList.toggle('on',b.dataset.dyn==='c'?d.comp.on:d.wall.on);});}
+function chDynSyncButtons(){document.querySelectorAll('[data-bodych]').forEach(sl=>{const ch=chById(sl.dataset.bodych);if(!ch) return;const st=bodyState(ch);sl.parentNode.querySelector('.fx-body-v').textContent=st==='off'?'off':(st==='custom'?'custom':st);sl.classList.toggle('dim',st==='off'||st==='custom');if(st!=='off'&&st!=='custom'&&document.activeElement!==sl) sl.value=st;});document.querySelectorAll('[data-dynch]').forEach(b=>{const ch=chById(b.dataset.dynch);if(!ch) return;const d=chDyn(ch);b.classList.toggle('on',b.dataset.dyn==='c'?d.comp.on:d.wall.on);});}
 let masterComp={on:false,src:'mix',silent:false,thr:-18,ratio:4,att:10,rel:150,knee:6,makeup:0,auto:true,mix:100,low:20};
 function compNormalize(o){
   o=o||{};const n=(v,lo,hi,d)=>{v=Number(v);return isFinite(v)?Math.max(lo,Math.min(hi,v)):d;},r1=x=>Math.round(x*10)/10;
@@ -4922,9 +4937,22 @@ function compAfterLoad(){compApplyLive(false);compSyncUI();}
 const COMP_PRESETS=[['Mix glue',[['Glue',{thr:-18,ratio:2,att:30,rel:200,knee:8,auto:true,mix:100,low:60}],['Punch',{thr:-14,ratio:4,att:15,rel:120,knee:4,auto:true,mix:100,low:80}],['Parallel squeeze',{thr:-30,ratio:8,att:5,rel:150,knee:6,auto:true,mix:40,low:60}]]],['Sidechain (pick a source)',[['Breathe',{thr:-26,ratio:4,att:5,rel:300,knee:6,auto:false,makeup:0,mix:100,low:20}],['Hard duck',{thr:-30,ratio:12,att:1,rel:200,knee:2,auto:false,makeup:0,mix:100,low:20}]]]];
 // ═══ Per-channel chains (N29): each channel carries its own compressor + soft wall in `channel.dyn`. Old songs have none = off. New channels start gentle and ON.
 // Channels use the SOFT wall only: it adds no delay, so every channel stays in step with the timeline (the look-ahead LIMIT would delay only the channels that use it).
-function chDynGentle(){return{comp:compNormalize({on:true,thr:-18,ratio:2,att:20,rel:200,knee:8,auto:true,mix:100,low:20}),wall:wallNormalize({on:true,mode:'soft',law:'c',ceil:-1,drive:0})};}
+function bodyParams(b){   // BODY 0..1 → what the compressor and soft wall are set to. 0.4 is exactly the gentle default. WEDGED
+  const r1=x=>Math.round(x*10)/10;return{thr:r1(-10-20*b),ratio:r1(1.2+2*b),drive:r1(Math.max(0,(b-0.4)/0.6)*4)};
+}
+function bodyApply(ch,pct){
+  const d=chDyn(ch),b=Math.max(0,Math.min(100,pct))/100,p=bodyParams(b);
+  d.body=Math.round(pct);
+  d.comp=compNormalize({...d.comp,on:true,thr:p.thr,ratio:p.ratio,att:20,rel:200,knee:8,auto:true,mix:100});
+  d.wall=wallNormalize({...d.wall,on:true,mode:'soft',ceil:-1,drive:p.drive});
+}
+function bodyState(ch){   // 'off' | 'custom' (settings were edited by hand since) | the number
+  const d=chDyn(ch);if(!d.comp.on&&!d.wall.on) return 'off';if(d.body==null) return 'custom';
+  const p=bodyParams(d.body/100);return(d.comp.on&&d.wall.on&&Math.abs(d.comp.thr-p.thr)<.05&&Math.abs(d.comp.ratio-p.ratio)<.05&&Math.abs(d.wall.drive-p.drive)<.05)?String(d.body):'custom';
+}
+function chDynGentle(){return{body:40,comp:compNormalize({on:true,thr:-18,ratio:2,att:20,rel:200,knee:8,auto:true,mix:100,low:20}),wall:wallNormalize({on:true,mode:'soft',law:'c',ceil:-1,drive:0})};}
 function chDyn(ch){
-  if(!ch.dyn||!ch.dyn.comp||!ch.dyn.wall||ch.dyn.wall.mode!=='soft'){const d=ch.dyn||{};ch.dyn={comp:compNormalize(d.comp||{on:false}),wall:wallNormalize({...(d.wall||{on:false}),mode:'soft'})};}
+  if(!ch.dyn||!ch.dyn.comp||!ch.dyn.wall||ch.dyn.wall.mode!=='soft'){const d=ch.dyn||{};ch.dyn={body:d.body==null?null:d.body,comp:compNormalize(d.comp||{on:false}),wall:wallNormalize({...(d.wall||{on:false}),mode:'soft'})};}
   return ch.dyn;
 }
 function chDynActive(ch){const d=chDyn(ch);return d.comp.on||d.wall.on;}
@@ -4962,6 +4990,7 @@ function compSyncUI(){
   $('cp-low').value=logInv(c.low,20,500);$('cp-low-v').textContent=c.low<=20?'off':c.low+' Hz';
   const ps=$('cp-preset'),cur=JSON.stringify(compPresetKeys.map(k=>c[k]));let h='<option value="c">— custom —</option>';
   COMP_PRESETS.forEach(([g,l],gi)=>{h+='<optgroup label="'+g+'">'+l.map(([n],i)=>'<option value="b:'+gi+':'+i+'">'+n+'</option>').join('')+'</optgroup>';});
+  h+='<optgroup label="Musicians (compressor only)">'+Object.keys(CHAR_DYN).map(n=>'<option value="m:'+n+'">'+n+'</option>').join('')+'</optgroup>';
   const up=compUserPresets();if(up.length) h+='<optgroup label="Your presets">'+up.map((p,i)=>'<option value="u:'+i+'">'+p.name.replace(/</g,'&lt;')+'</option>').join('')+'</optgroup>';
   ps.innerHTML=h;let v='c';const full=p=>JSON.stringify(compPresetKeys.map(k=>p[k]!==undefined?p[k]:compNormalize(p)[k]));
   COMP_PRESETS.forEach(([,l],gi)=>l.forEach(([,p],i)=>{if(full(p)===cur) v='b:'+gi+':'+i;}));up.forEach((p,i)=>{if(full(p)===cur) v='u:'+i;});ps.value=v;
@@ -5008,6 +5037,7 @@ function compInit(){
   sl('cp-att','att',v=>{const m=logMap(v,0.1,100);return m<10?r1(m):Math.round(m);},10);sl('cp-rel','rel',v=>Math.round(logMap(v,10,1000)),150);sl('cp-low','low',v=>{const m=Math.round(logMap(v,20,500));return m<=21?20:m;},20);
   const ps=$('cp-preset');
   ps.addEventListener('change',()=>{const v=ps.value;if(v==='c') return;let p=null;
+    if(v.startsWith('m:')){const d=CHAR_DYN[v.slice(2)];if(d){pushHistory();CSset(compNormalize({...CS(),...d.c,on:true,auto:true,mix:100}));compApplyLive(true);compSyncUI();saveState();}return;}
     if(v.startsWith('b:')) p=COMP_PRESETS[+v.split(':')[1]][1][+v.split(':')[2]][1];else p=compUserPresets()[+v.split(':')[1]];
     if(!p){compSyncUI();return;}
     pushHistory();const keep={src:CS().src,silent:CS().silent};CSset(compNormalize({...CS(),...p,on:true,...(p.src?{}:keep)}));compApplyLive(true);compSyncUI();saveState();});
@@ -5037,10 +5067,13 @@ const CHAR_DYN={
  'Metroid · hard squares':{c:{thr:-18,ratio:4,att:1,rel:80,knee:0,low:40},w:{mode:'limit',ceil:-1,drive:5,rel:50}},
  'Tape loop · worn reel':{c:{thr:-20,ratio:2.5,att:25,rel:300,knee:10,low:60},w:{mode:'soft',ceil:-3,drive:3}}
 };
-let CHAR_FLAVOR='w',CHAR_LAST=null;   // how the musician presets set the limiter; and which musician was picked last
+let CHAR_FLAVOR='w',CHAR_LAST=null,CHAR_ALL=false;   // how the musician presets set the limiter; and which musician was picked last
+function charSoftFrom(w){   // a limiter preset's DRIVE only raises level (the limit mode guards the ceiling); in the soft curve the same drive bends the wave, so it is halved to avoid sounding twice as dirty
+  const half=w.mode==='limit'?Math.round(w.drive*0.5*2)/2:w.drive;return{...w,mode:'soft',drive:half};
+}
 function charWall(w){   // the limiter settings a musician preset asks for, in the chosen flavour (ceiling and drive are kept)
   if(CHAR_FLAVOR==='classic') return{...w,mode:'limit',rel:w.rel||120};
-  if(CHAR_FLAVOR==='c'||CHAR_FLAVOR==='zeno') return{...w,mode:'soft',law:CHAR_FLAVOR};
+  if(CHAR_FLAVOR==='c'||CHAR_FLAVOR==='zeno') return charSoftFrom({...w,law:CHAR_FLAVOR});
   return w;
 }
 function charApplyDynamics(name){   // call after pushHistory()
@@ -6559,7 +6592,14 @@ function buildLabBar(channel,ci){
     const b=document.createElement('button');b.className='tb fx-chain-btn';b.textContent=lbl;b.title=tip;b.dataset.dynch=channel.id;b.dataset.dyn=k;
     b.classList.toggle('on',k==='c'?chDyn(channel).comp.on:chDyn(channel).wall.on);
     b.addEventListener('click',e=>{e.stopPropagation();(k==='c'?compOpenFor:wallOpenFor)(channel.id,b);});row.appendChild(b);});
-  bar.appendChild(row);bar.appendChild(btn);
+  const brow=document.createElement('div');brow.className='fx-body';
+  const bl=document.createElement('span');bl.className='fx-body-l';bl.textContent='BODY';bl.title='One knob for the compressor and soft limiter together: more body = a firmer, thicker sound. It moves the real settings (open COMP / LIMIT to see them). Touching a setting by hand makes it read "custom".';
+  const bs=document.createElement('input');bs.type='range';bs.min=0;bs.max=100;bs.step=1;bs.dataset.bodych=channel.id;bs.value=chDyn(channel).body==null?40:chDyn(channel).body;bs.title=bl.title;
+  const bv=document.createElement('span');bv.className='fx-body-v';
+  let gest=false;bs.addEventListener('input',()=>{if(!gest){gest=true;pushHistory();}bodyApply(channel,+bs.value);compApplyLive(true);wallApplyLive(true);chDynSyncButtons();if(CPT===channel.id) compSyncUI();if(WLT===channel.id) wallSyncUI();});
+  bs.addEventListener('change',()=>{gest=false;saveState();});bs.addEventListener('dblclick',()=>{pushHistory();bodyApply(channel,40);bs.value=40;compApplyLive(true);wallApplyLive(true);chDynSyncButtons();saveState();});
+  bs.addEventListener('click',e=>e.stopPropagation());brow.append(bl,bs,bv);
+  bar.appendChild(row);bar.appendChild(brow);bar.appendChild(btn);
   return bar;
 }
 
