@@ -16,6 +16,7 @@ body{background:var(--bg);font-family:'EB Garamond',serif;color:var(--text);min-
 #bar{background:rgba(6,4,14,.97);border-bottom:1px solid var(--border);padding:8px 14px;display:flex;align-items:center;gap:9px;flex-wrap:wrap;}
 #bar h1{font-family:'Cinzel',serif;font-size:16px;letter-spacing:.28em;color:var(--gold);opacity:.75;white-space:nowrap;}
 #title-wrap{display:flex;flex-direction:column;gap:3px;}
+#app-version{font-size:9px;letter-spacing:.14em;color:rgba(201,169,110,.55);margin-left:10px;font-weight:normal;vertical-align:middle;white-space:nowrap;}
 #current-song-name{font-family:'EB Garamond',serif;font-size:14px;color:rgba(201,169,110,.6);white-space:nowrap;padding-left:18px;}
 #current-song-name.unsaved{color:rgba(201,169,110,.28);}
 .tb{font-family:'Cinzel',serif;font-size:11px;letter-spacing:.13em;background:transparent;border:1px solid rgba(201,169,110,.22);color:var(--gold);padding:5px 11px;cursor:pointer;border-radius:2px;transition:all .2s;white-space:nowrap;}
@@ -1028,7 +1029,7 @@ body.nl-dragging,body.nl-dragging *{cursor:ew-resize!important;user-select:none!
 <div id="organ-sticky-header">
 <div id="bar">
   <div id="title-wrap">
-    <h1>TRICKNO · ORGAN</h1>
+    <h1>TRICKNO · ORGAN <span id="app-version" title="Which build of the organ this is. The number matches the section in the physics key and the commit message.">N28 · Dec 26</span></h1>
     <span id="current-song-name" class="unsaved">· Untitled — unsaved</span>
   </div>
   <div class="sep"></div>
@@ -4987,7 +4988,7 @@ function compInit(){
 const CHAR_DYN={
  'Boards of Canada · warm faded tape':{c:{thr:-20,ratio:2,att:40,rel:300,knee:10,low:80},w:{mode:'soft',ceil:-3,drive:2}},
  'Autechre · cold and exact':{c:{thr:-16,ratio:2.5,att:5,rel:120,knee:2,low:100},w:{mode:'limit',ceil:-1,drive:0,rel:80}},
- 'Death Grips · abrasive':{c:{thr:-26,ratio:8,att:2,rel:100,knee:2,low:60},w:{mode:'limit',ceil:-1,drive:9,rel:60}},
+ 'Death Grips · abrasive':{c:{thr:-22,ratio:6,att:3,rel:120,knee:3,low:60},w:{mode:'limit',ceil:-1,drive:6,rel:70}},
  'Deerhunter · Cryptograms (submerged)':{c:{thr:-24,ratio:3,att:30,rel:400,knee:12,low:50},w:{mode:'soft',ceil:-4,drive:3}},
  'Deerhunter · Rainwater Cassette (dubbed)':{c:{thr:-22,ratio:3,att:20,rel:250,knee:10,low:80},w:{mode:'soft',ceil:-3,drive:4}},
  'Deerhunter · Microcastle (warm haze)':{c:{thr:-20,ratio:2,att:35,rel:250,knee:10,low:60},w:{mode:'soft',ceil:-2,drive:2}},
