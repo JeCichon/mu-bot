@@ -254,6 +254,9 @@ body{background:var(--bg);font-family:'EB Garamond',serif;color:var(--text);min-
 .track-row.in-group .fx-labbar{border-left:3px solid rgba(201,169,110,.5);padding-left:7px;}
 .track-row.is-dimmed .fx-labbar{opacity:.52;transition:opacity .22s;}
 .fx-lab-btn{width:100%;display:flex;align-items:center;gap:7px;padding:6px 8px;cursor:pointer;background:rgba(0,0,0,.4);border:1px solid rgba(201,169,110,.3);color:rgba(201,169,110,.6);border-radius:3px;font-family:'Cinzel',serif;font-size:11px;letter-spacing:.09em;transition:all .15s;}
+.fx-chain{display:flex;gap:4px;margin-bottom:4px;}
+.fx-chain-btn{flex:1;padding:2px 4px;font-size:9px;letter-spacing:.12em;}
+.fx-chain-btn.on{background:var(--gf);border-color:var(--gold);color:var(--gold);}
 .fx-lab-btn:hover{border-color:rgba(201,169,110,.65);color:var(--gold);}
 .fx-lab-btn.active{border-color:var(--gold);color:var(--gold);background:var(--gf);}
 .fx-lab-btn .fx-lab-name{flex:1;text-align:left;white-space:nowrap;}
@@ -1029,7 +1032,7 @@ body.nl-dragging,body.nl-dragging *{cursor:ew-resize!important;user-select:none!
 <div id="organ-sticky-header">
 <div id="bar">
   <div id="title-wrap">
-    <h1>TRICKNO · ORGAN <span id="app-version" title="Which build of the organ this is. The number matches the section in the physics key and the commit message.">N28 · Dec 26</span></h1>
+    <h1>TRICKNO · ORGAN <span id="app-version" title="Which build of the organ this is. The number matches the section in the physics key and the commit message.">N29 · Dec 26</span></h1>
     <span id="current-song-name" class="unsaved">· Untitled — unsaved</span>
   </div>
   <div class="sep"></div>
@@ -1097,7 +1100,7 @@ body.nl-dragging,body.nl-dragging *{cursor:ew-resize!important;user-select:none!
 <div id="wall-panel" class="mpanel">
   <div class="wl-h"><span class="wl-t">THE WALL</span><button id="wl-on" class="tb" title="Turn the wall on or off">OFF</button><button id="wl-x" class="tb" title="Close">×</button></div>
   <div class="wl-r"><span class="lb">PRESET</span><select id="wl-preset"></select><button id="wl-psave" class="tb" title="Save these settings under a name (kept in this browser, for any song)">SAVE</button><button id="wl-pdel" class="tb" title="Delete the chosen preset of your own">DEL</button></div>
-  <div class="wl-r"><span class="lb">MODE</span><button id="wl-soft" class="tb" title="A curve that bends the wave near the ceiling">SOFT</button><button id="wl-limit" class="tb" title="A look-ahead hand on the fader">LIMIT</button><span id="wl-law" style="display:flex;gap:6px;margin-left:8px;"><button id="wl-lawc" class="tb" title="Speed-of-light curve: ceiling·tanh(x/ceiling)">c</button><button id="wl-lawz" class="tb" title="Zeno curve: half of the remaining distance each time">ZENO</button></span></div>
+  <div class="wl-r" id="wl-moderow"><span class="lb">MODE</span><button id="wl-soft" class="tb" title="A curve that bends the wave near the ceiling">SOFT</button><button id="wl-limit" class="tb" title="A look-ahead hand on the fader">LIMIT</button><span id="wl-law" style="display:flex;gap:6px;margin-left:8px;"><button id="wl-lawc" class="tb" title="Speed-of-light curve: ceiling·tanh(x/ceiling)">c</button><button id="wl-lawz" class="tb" title="Zeno curve: half of the remaining distance each time">ZENO</button></span></div>
   <div class="wl-r"><span class="lb">CEILING</span><input type="range" id="wl-ceil" min="-12" max="0" step="0.1"><b id="wl-ceil-v"></b></div>
   <div class="wl-r"><span class="lb">DRIVE</span><input type="range" id="wl-drive" min="0" max="18" step="0.1"><b id="wl-drive-v"></b></div>
   <div class="wl-r" id="wl-relrow"><span class="lb">RELEASE</span><input type="range" id="wl-rel" min="10" max="1000" step="1"><b id="wl-rel-v"></b></div>
@@ -2959,12 +2962,17 @@ function lbMaster(a){
 }
 // Where a note plugs in: its channel's bus (live), or straight to the speakers (export / tests).
 function lbOut(a,channel){
-  if(a!==audioCtx) return (masterEq.on||masterEq.trim!==0||!masterTrackIsDefault()||masterWall.on||masterComp.on)?lbEqOffline(a):a.destination;
+  if(a!==audioCtx){
+    chOfflineBuild(a);const ci=channel&&a.__chBus.get(channel.id);if(ci) return ci;
+    return masterOfflineNeeded()?lbEqOffline(a):a.destination;
+  }
   const m=lbMaster(a);
+  if(LB.chPre!==a){LB.chPre=a;channels.forEach(ch=>lbOut(a,ch));}   // every channel's bus (and chain) exists from the start, so sidechains can find their sources
   const id=channel&&channel.id;if(!id) return m;
   let b=LB.ch.get(id);
-  if(!b){const g=a.createGain();g.channelCount=2;g.channelCountMode='explicit';g.connect(m);
-    b={g,tap:lbTap(a,g,1024),db:LB_FLOOR,hold:LB_FLOOR,holdT:0};LB.ch.set(id,b);}
+  if(!b){const g=a.createGain();g.channelCount=2;g.channelCountMode='explicit';
+    const st=chStFns(id),wl=wallBuild(a,m,{st:st.w,soft:true,chan:true}),cp=compBuild(a,wl.inp,st.c,{chan:true});g.connect(cp.inp);   // channel bus → compressor → soft wall → master bus
+    b={g,tap:lbTap(a,g,1024),db:LB_FLOOR,hold:LB_FLOOR,holdT:0,comp:cp,wall:wl};LB.ch.set(id,b);}
   return b.g;
 }
 function lbResetLoudness(){
@@ -2999,8 +3007,8 @@ function lbTick(){
   LB.raf=requestAnimationFrame(lbTick);
   const a=LB.ctx;if(!a||document.hidden) return;
   LB.frame++;
-  if(!(LB.frame%4)&&masterWall.on) wallGrDraw();
-  if(!(LB.frame%4)&&(masterComp.on||document.getElementById('ms-cgr').textContent)) compGrDraw();
+  if(!(LB.frame%4)&&(masterWall.on||WLT||document.getElementById('ms-gr').textContent)) wallGrDraw();
+  if(!(LB.frame%4)&&(masterComp.on||CPT||document.getElementById('ms-cgr').textContent)) compGrDraw();
   if(!(LB.frame%6)){const vb=document.querySelector('#ms-voices b');if(vb){const n=voiceCount(a);if(vb.__n!==n){vb.__n=n;vb.textContent=n;}}}
   const hot=playing||LB.silentFor<3;
   if(!hot&&(LB.frame%12)) return;   // resting: a few reads a second is plenty
@@ -4697,7 +4705,7 @@ function wallTrim(buf,lat){
   return out;
 }
 function wallEnsureWorklet(W){
-  const a=W.a;if(!wallWorkletOk()||!a.audioWorklet) return;
+  const a=W.a;if(W.softOnly||!wallWorkletOk()||!a.audioWorklet) return;
   // a data: address works from a page opened straight from disk (file://), where blob: addresses are refused; blob: is the fallback
   const viaBlob=()=>a.audioWorklet.addModule(URL.createObjectURL(new Blob([WALL_SRC],{type:'application/javascript'})));
   const p=(a.__wallMod=a.__wallMod||a.audioWorklet.addModule('data:application/javascript;base64,'+btoa(unescape(encodeURIComponent(WALL_SRC)))).catch(viaBlob));
@@ -4708,18 +4716,19 @@ function wallEnsureWorklet(W){
   }).catch(err=>{console.warn('Wall (limit mode) unavailable:',err);W.node=null;});
   if(a instanceof OfflineAudioContext) a.__wallReady=ready;
 }
-function wallBuild(a,dest){
+function wallBuild(a,dest,opts){opts=opts||{};
   const mk=()=>{const g=a.createGain();g.channelCount=2;g.channelCountMode='explicit';return g;};
   const inp=mk(),out=mk(),dry=mk(),sPre=mk(),sPost=mk(),sG=mk(),lG=mk();
   const sh=a.createWaveShaper();sh.oversample='none';sh.curve=wallCurve('c');   // 'none' = zero delay and exactly the formula; (4x oversampling is cleaner at heavy drive but delays the sound ~4 ms)
   inp.connect(dry);dry.connect(out);
   sPre.connect(sh);sh.connect(sPost);sPost.connect(sG);sG.connect(out);
   lG.gain.value=0;sG.gain.value=0;lG.connect(out);out.connect(dest);
-  const W={a,inp,out,dry,sPre,sh,sPost,sG,lG,node:null,law:'c',soft:false,grLin:1,tap:lbTap(a,inp,1024)};
-  wallApply(W,false);wallEnsureWorklet(W);return W;
+  const W={a,inp,out,dry,sPre,sh,sPost,sG,lG,node:null,law:'c',soft:false,grLin:1,st:opts.st||(()=>masterWall),softOnly:!!opts.soft,tap:opts.noTap?null:lbTap(a,inp,1024)};
+  if(opts.chan&&!opts.noTap) W.otap=lbTap(a,out,1024);
+  wallApply(W,false);if(!W.softOnly) wallEnsureWorklet(W);return W;
 }
 function wallApply(W,smooth){
-  if(!W) return;const a=W.a,t=a.currentTime,w=masterWall;
+  if(!W) return;const w=W.st();if(!w) return;const a=W.a,t=a.currentTime;
   const C=Math.pow(10,w.ceil/20),g=Math.pow(10,w.drive/20);
   const limitOk=!!W.node,wantLimit=w.on&&w.mode==='limit'&&limitOk,wantSoft=w.on&&(w.mode==='soft'||(w.mode==='limit'&&!limitOk));
   const set=(gn,x)=>{gn.cancelScheduledValues(t);if(smooth){gn.setValueAtTime(gn.value,t);gn.linearRampToValueAtTime(x,t+0.012);}else gn.value=x;};
@@ -4727,15 +4736,16 @@ function wallApply(W,smooth){
   set(W.sPre.gain,g/(C*WALL_K));set(W.sPost.gain,C);
   if(wantSoft&&!W.soft){W.inp.connect(W.sPre);W.soft=true;}
   set(W.dry.gain,w.on?0:1);set(W.sG.gain,wantSoft?1:0);set(W.lG.gain,wantLimit?1:0);
-  if(!wantSoft&&W.soft){const tok=W.tok=(W.tok||0)+1;setTimeout(()=>{if(W.tok===tok&&!(masterWall.on&&(masterWall.mode==='soft'||!W.node))){try{W.inp.disconnect(W.sPre);}catch(e){}W.soft=false;}},60);}
+  if(!wantSoft&&W.soft){const tok=W.tok=(W.tok||0)+1;setTimeout(()=>{const w2=W.st()||w;if(W.tok===tok&&!(w2.on&&(w2.mode==='soft'||!W.node))){try{W.inp.disconnect(W.sPre);}catch(e){}W.soft=false;}},60);}
   if(W.node) W.node.port.postMessage({on:wantLimit,ceil:C,drive:g,rel:w.rel});
 }
 function wallParams(){const w=masterWall;return{on:w.on&&w.mode==='limit',ceil:Math.pow(10,w.ceil/20),drive:Math.pow(10,w.drive/20),rel:w.rel};}
-function wallApplyLive(smooth){if(typeof LB!=='undefined'&&LB.wall) wallApply(LB.wall,smooth);}
-function wallGrDb(){   // how many dB the wall is taking off right now (positive number)
-  const W=typeof LB!=='undefined'&&LB.wall;if(!W||!masterWall.on) return 0;
-  if(masterWall.mode==='limit'&&W.node){const g=W.grLin>0?W.grLin:1;return Math.max(0,-20*Math.log10(g));}
-  const[pl,pr]=lbPeaks(W.tap),pin=Math.max(pl,pr)*Math.pow(10,masterWall.drive/20),[ol,or]=lbPeaks(LB.mTap),pout=Math.max(ol,or);
+function wallApplyLive(smooth){if(typeof LB==='undefined') return;if(LB.wall) wallApply(LB.wall,smooth);LB.ch.forEach(b=>{if(b.wall) wallApply(b.wall,smooth);});}
+function wallGrDb(W){   // how many dB the wall is taking off right now (positive number)
+  W=W||(typeof LB!=='undefined'&&LB.wall);const w=W&&W.st();if(!W||!w||!w.on) return 0;
+  if(w.mode==='limit'&&W.node){const g=W.grLin>0?W.grLin:1;return Math.max(0,-20*Math.log10(g));}
+  if(!W.tap) return 0;
+  const[pl,pr]=lbPeaks(W.tap),pin=Math.max(pl,pr)*Math.pow(10,w.drive/20),[ol,or]=W.otap?lbPeaks(W.otap):lbPeaks(LB.mTap),pout=Math.max(ol,or);
   return(pin>1e-4&&pout>1e-6)?Math.max(0,20*Math.log10(pin/pout)):0;
 }
 const WALL_PRESETS=[['Soft (speed of light)',[['Gentle shelf',{mode:'soft',law:'c',ceil:-1,drive:0,rel:120}],['Warm push',{mode:'soft',law:'c',ceil:-1,drive:6,rel:120}],['Zeno wall',{mode:'soft',law:'zeno',ceil:-1,drive:3,rel:120}]]],['Limit (look-ahead)',[['Safety net',{mode:'limit',law:'c',ceil:-1,drive:0,rel:120}],['Loud and clean',{mode:'limit',law:'c',ceil:-0.3,drive:6,rel:80}],['Slow breath',{mode:'limit',law:'c',ceil:-1,drive:3,rel:400}]]]];
@@ -4744,8 +4754,8 @@ function wallUserPresets(){try{const a=JSON.parse(localStorage.getItem(WALL_UP_K
 function wallSaveUserPresets(a){try{localStorage.setItem(WALL_UP_KEY,JSON.stringify(a));}catch(e){}}
 function wallAfterLoad(){wallApplyLive(false);wallSyncUI();}
 function wallSyncUI(){
-  const $=id=>document.getElementById(id);if(!$('wl-on')) return;const w=masterWall;
-  $('ms-wall').classList.toggle('on',w.on);$('wl-on').classList.toggle('on',w.on);$('wl-on').textContent=w.on?'ON':'OFF';
+  const $=id=>document.getElementById(id);if(!$('wl-on')) return;const w=WS();
+  $('ms-wall').classList.toggle('on',WS().on);chDynSyncButtons();document.querySelector('#wall-panel .wl-t').textContent='THE WALL · '+(WLT?String((chById(WLT)||{}).suit||'channel').toUpperCase()+'':'MASTER');$('wl-moderow').style.display=WLT?'none':'flex';$('wl-on').classList.toggle('on',w.on);$('wl-on').textContent=w.on?'ON':'OFF';
   $('wl-soft').classList.toggle('on',w.mode==='soft');$('wl-limit').classList.toggle('on',w.mode==='limit');
   $('wl-lawc').classList.toggle('on',w.law==='c');$('wl-lawz').classList.toggle('on',w.law==='zeno');
   $('wl-law').style.display=w.mode==='soft'?'flex':'none';$('wl-relrow').style.opacity=w.mode==='limit'?1:.35;
@@ -4765,7 +4775,7 @@ function wallSyncUI(){
   ps.value=v;wallDrawCurve();
 }
 function wallDrawCurve(){
-  const cv=document.getElementById('wl-cv');if(!cv) return;const x=cv.getContext('2d'),W=cv.width,H=cv.height,w=masterWall;
+  const cv=document.getElementById('wl-cv');if(!cv) return;const x=cv.getContext('2d'),W=cv.width,H=cv.height,w=WS();
   x.clearRect(0,0,W,H);const C=Math.pow(10,w.ceil/20),g=Math.pow(10,w.drive/20),XM=2.2,YM=1.2;   // input 0…2.2, output 0…1.2 (full scale = 1)
   const px=v=>6+v/XM*(W-12),py=v=>H-6-v/YM*(H-12);
   x.strokeStyle='rgba(201,169,110,.12)';x.lineWidth=1;x.beginPath();x.moveTo(px(0),py(1));x.lineTo(px(XM),py(1));x.moveTo(px(1),py(0));x.lineTo(px(1),py(YM));x.stroke();   // full scale
@@ -4779,41 +4789,43 @@ function wallDrawCurve(){
 }
 function wallGrDraw(){
   const f=document.getElementById('wl-gr-f'),v=document.getElementById('wl-gr-v'),sr=document.getElementById('ms-gr');if(!f) return;
-  const gr=masterWall.on?wallGrDb():0;f.style.width=Math.min(100,gr/12*100)+'%';v.textContent=gr<0.05?'0.0':('−'+gr.toFixed(1));sr.textContent=masterWall.on?('GR −'+gr.toFixed(1)):'';
+  const W=WLT?((LB.ch.get(WLT)||{}).wall):LB.wall,gr=wallGrDb(W);f.style.width=Math.min(100,gr/18*100)+'%';v.textContent=gr<0.05?'0.0':('−'+gr.toFixed(1));
+  const mg=masterWall.on?wallGrDb():0;sr.textContent=masterWall.on?('GR −'+mg.toFixed(1)):'';
 }
 function wallInit(){
   const $=id=>document.getElementById(id);if(!$('ms-wall')||$('ms-wall').__init) return;$('ms-wall').__init=true;
   document.body.appendChild($('wall-panel'));
-  const place=()=>{const r=$('ms-wall').getBoundingClientRect(),pn=$('wall-panel');pn.style.top=(r.bottom+6)+'px';pn.style.left=Math.max(8,Math.min(innerWidth-pn.offsetWidth-8,r.left-20))+'px';};
-  const show=o=>{$('wall-panel').classList.toggle('show',o);if(o){place();wallSyncUI();}};
-  $('ms-wall').addEventListener('click',e=>{e.stopPropagation();show(!$('wall-panel').classList.contains('show'));});
+  let anchor=$('ms-wall');const place=()=>{const r=anchor.getBoundingClientRect(),pn=$('wall-panel');pn.style.top=(r.bottom+6)+'px';pn.style.left=Math.max(8,Math.min(innerWidth-pn.offsetWidth-8,r.left-20))+'px';};
+  const show=o=>{if(o){const cpn=$('comp-panel');if(cpn) cpn.classList.remove('show');}$('wall-panel').classList.toggle('show',o);if(o){place();wallSyncUI();}};
+  $('ms-wall').addEventListener('click',e=>{e.stopPropagation();const open=$('wall-panel').classList.contains('show');if(open&&!WLT){show(false);return;}WLT=null;anchor=$('ms-wall');show(true);wallSyncUI();});
+  window.wallOpenFor=(id,el)=>{const open=$('wall-panel').classList.contains('show');if(open&&WLT===id){show(false);return;}WLT=id;anchor=el;show(true);wallSyncUI();};
   $('wl-x').addEventListener('click',()=>show(false));
-  document.addEventListener('pointerdown',e=>{const pn=$('wall-panel');if(pn.classList.contains('show')&&!pn.contains(e.target)&&e.target!==$('ms-wall')) show(false);});
+  document.addEventListener('pointerdown',e=>{const pn=$('wall-panel');if(pn.classList.contains('show')&&!pn.contains(e.target)&&e.target!==anchor&&!(e.target.closest&&e.target.closest('[data-dynch]'))) show(false);});
   addEventListener('resize',()=>{if($('wall-panel').classList.contains('show')) place();});
   const chg=(fn,rebuild)=>{pushHistory();fn();wallApplyLive(true);wallSyncUI();saveState();};
-  $('wl-on').addEventListener('click',()=>chg(()=>{masterWall.on=!masterWall.on;}));
-  $('wl-soft').addEventListener('click',()=>chg(()=>{masterWall.mode='soft';}));
-  $('wl-limit').addEventListener('click',()=>chg(()=>{masterWall.mode='limit';}));
-  $('wl-lawc').addEventListener('click',()=>chg(()=>{masterWall.law='c';}));
-  $('wl-lawz').addEventListener('click',()=>chg(()=>{masterWall.law='zeno';}));
+  $('wl-on').addEventListener('click',()=>chg(()=>{WS().on=!WS().on;}));
+  $('wl-soft').addEventListener('click',()=>chg(()=>{WS().mode='soft';}));
+  $('wl-limit').addEventListener('click',()=>chg(()=>{WS().mode='limit';}));
+  $('wl-lawc').addEventListener('click',()=>chg(()=>{WS().law='c';}));
+  $('wl-lawz').addEventListener('click',()=>chg(()=>{WS().law='zeno';}));
   [['wl-ceil','ceil',1],['wl-drive','drive',1],['wl-rel','rel',0]].forEach(([id,k,dec])=>{
     let gest=false;const el=$(id);
-    el.addEventListener('input',()=>{if(!gest){gest=true;pushHistory();}masterWall[k]=dec?Math.round(parseFloat(el.value)*10)/10:Math.round(parseFloat(el.value));wallApplyLive(true);wallSyncUI();});
+    el.addEventListener('input',()=>{if(!gest){gest=true;pushHistory();}WS()[k]=dec?Math.round(parseFloat(el.value)*10)/10:Math.round(parseFloat(el.value));wallApplyLive(true);wallSyncUI();});
     el.addEventListener('change',()=>{gest=false;saveState();});
-    el.addEventListener('dblclick',()=>{pushHistory();masterWall[k]={ceil:-1,drive:0,rel:120}[k];wallApplyLive(true);wallSyncUI();saveState();});
+    el.addEventListener('dblclick',()=>{pushHistory();WS()[k]={ceil:-1,drive:0,rel:120}[k];wallApplyLive(true);wallSyncUI();saveState();});
   });
   const ps=$('wl-preset');
   ps.addEventListener('change',()=>{
     const v=ps.value;if(v==='c') return;let p=null;
     if(v.startsWith('b:')) p=WALL_PRESETS[+v.split(':')[1]][1][+v.split(':')[2]][1]; else p=wallUserPresets()[+v.split(':')[1]];
     if(!p){wallSyncUI();return;}
-    pushHistory();const on=masterWall.on;masterWall=wallNormalize({...p,on:true});if(!on||true) masterWall.on=true;wallApplyLive(true);wallSyncUI();saveState();
+    pushHistory();const on=WS().on;WSset(wallNormalize({...p,on:true}));wallApplyLive(true);wallSyncUI();saveState();
   });
   $('wl-psave').addEventListener('click',()=>{
     const btn=$('wl-psave');if(btn._busy) return;btn._busy=true;
     const inp=document.createElement('input');inp.type='text';inp.placeholder='name';inp.style.width='90px';btn.replaceWith(inp);inp.focus();let done=false;
     const fin=ok=>{if(done) return;done=true;const nm=inp.value.trim().slice(0,40);
-      if(ok&&nm){const up=wallUserPresets().filter(p=>p.name!==nm);const w=masterWall;up.push({name:nm,mode:w.mode,law:w.law,ceil:w.ceil,drive:w.drive,rel:w.rel});wallSaveUserPresets(up);}
+      if(ok&&nm){const up=wallUserPresets().filter(p=>p.name!==nm);const w=WS();up.push({name:nm,mode:w.mode,law:w.law,ceil:w.ceil,drive:w.drive,rel:w.rel});wallSaveUserPresets(up);}
       inp.replaceWith(btn);btn._busy=false;wallSyncUI();};
     inp.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')fin(true);else if(e.key==='Escape')fin(false);});
     inp.addEventListener('blur',()=>fin(true));
@@ -4826,6 +4838,12 @@ function wallInit(){
 // (a channel or a layer) while turning down the whole mix, the way a pad can breathe with the kick. Place in the chain: EQ → COMPRESSOR → Master fader → Wall.
 // The gain moves toward its target with a time constant τ (attack when the level is rising, release when falling): dG/dt = (target − G)/τ, the same drag law as ΔtRTVI, τ = inertia ÷ resistance.
 // No look-ahead, so no delay: the timeline stays exact. Off = a plain wire (bit-for-bit the old sound).
+let CPT=null,WLT=null;   // which channel the compressor / wall panel is editing (null = Master)
+function CS(){if(CPT){const ch=chById(CPT);if(ch) return chDyn(ch).comp;CPT=null;}return masterComp;}
+function CSset(o){if(CPT){const ch=chById(CPT);if(ch){chDyn(ch);ch.dyn.comp=o;return;}}masterComp=o;}
+function WS(){if(WLT){const ch=chById(WLT);if(ch) return chDyn(ch).wall;WLT=null;}return masterWall;}
+function WSset(o){if(WLT){const ch=chById(WLT);if(ch){chDyn(ch);o.mode='soft';ch.dyn.wall=o;return;}}masterWall=o;}
+function chDynSyncButtons(){document.querySelectorAll('[data-dynch]').forEach(b=>{const ch=chById(b.dataset.dynch);if(!ch) return;const d=chDyn(ch);b.classList.toggle('on',b.dataset.dyn==='c'?d.comp.on:d.wall.on);});}
 let masterComp={on:false,src:'mix',silent:false,thr:-18,ratio:4,att:10,rel:150,knee:6,makeup:0,auto:true,mix:100,low:20};
 function compNormalize(o){
   o=o||{};const n=(v,lo,hi,d)=>{v=Number(v);return isFinite(v)?Math.max(lo,Math.min(hi,v)):d;},r1=x=>Math.round(x*10)/10;
@@ -4853,62 +4871,75 @@ class CompProc extends AudioWorkletProcessor{
 }
 registerProcessor('trickno-comp',CompProc);`;
 function compMakeupDb(){return masterComp.auto?0:masterComp.makeup;}   // AUTO is worked out live inside the worklet (loudness match); the curve picture shows it as 0
-function compParams(){const c=masterComp;return{on:c.on,thr:c.thr,ratio:c.ratio,knee:c.knee,att:c.att,rel:c.rel,mk:c.makeup,auto:c.auto,mix:c.mix/100};}
+function compParams(c=masterComp){return{on:c.on,thr:c.thr,ratio:c.ratio,knee:c.knee,att:c.att,rel:c.rel,mk:c.makeup,auto:c.auto,mix:c.mix/100};}
 function layerIdOf(i){return i===0?'L0':(extraLayers[i-1]&&extraLayers[i-1].id);}
 function compSrcValid(src){src=src||masterComp.src;if(src==='mix') return true;const id=src.slice(3);return src.startsWith('ch:')?channels.some(c=>c.id===id):(id==='L0'||extraLayers.some(l=>l.id===id));}
-function compFor(a){return a.__comp||null;}
-function compSourceTap(a,channel){   // the tap a note should also be sent to (or null)
-  const C=compFor(a);if(!C||!masterComp.on||masterComp.src==='mix'||!compSrcValid()) return null;
-  const src=masterComp.src,id=src.slice(3);
-  if(src.startsWith('ch:')) return(channel&&channel.id===id)?C.sc:null;
-  return(curFireLayer>=0&&layerIdOf(curFireLayer)===id)?C.sc:null;
-}
-function compRoute(a,panner,channel){
-  const out=layerOut(a,channel),sc=compSourceTap(a,channel);
-  if(!(sc&&masterComp.silent)) panner.connect(out);   // SILENT: the source is only a trigger, not heard
-  if(sc) panner.connect(sc);
+function compRoute(a,panner,channel){   // every note goes to its output, and also to the sidechain of any compressor watching its channel or layer
+  const out=layerOut(a,channel);let silent=false;
+  for(const C of (a.__comps||[])){
+    const c=C.st();if(!c||!c.on||c.src==='mix'||!compSrcValid(c.src)) continue;
+    const id=c.src.slice(3);let hit=false;
+    if(c.src.startsWith('ch:')) hit=!!(channel&&channel.id===id); else hit=(curFireLayer>=0&&layerIdOf(curFireLayer)===id);
+    if(hit){panner.connect(C.sc);if(c.silent) silent=true;}
+  }
+  if(!silent) panner.connect(out);   // SILENT: the watched source is only a trigger, not heard
 }
 function compEnsureWorklet(C){
   const a=C.a;if(!wallWorkletOk()||!a.audioWorklet) return;
   const viaBlob=()=>a.audioWorklet.addModule(URL.createObjectURL(new Blob([COMP_SRC],{type:'application/javascript'})));
   const p=(a.__compMod=a.__compMod||a.audioWorklet.addModule('data:application/javascript;base64,'+btoa(unescape(encodeURIComponent(COMP_SRC)))).catch(viaBlob));
   const ready=p.then(()=>{
-    const nd=new AudioWorkletNode(a,'trickno-comp',{numberOfInputs:2,numberOfOutputs:1,outputChannelCount:[2],channelCount:2,channelCountMode:'explicit',processorOptions:compParams()});
+    const nd=new AudioWorkletNode(a,'trickno-comp',{numberOfInputs:2,numberOfOutputs:1,outputChannelCount:[2],channelCount:2,channelCountMode:'explicit',processorOptions:compParams(C.st()||masterComp)});
     nd.port.onmessage=e=>{C.grDb=e.data;};
     C.inp.connect(nd,0,0);C.hp.connect(nd,0,1);nd.connect(C.wetG);C.node=nd;compApply(C,false);
   }).catch(err=>{console.warn('Compressor unavailable:',err);C.node=null;});
-  if(a instanceof OfflineAudioContext) a.__compReady=ready;
+  if(a instanceof OfflineAudioContext){(a.__compPs=a.__compPs||[]).push(ready);a.__compReady=Promise.all(a.__compPs);}
 }
-function compBuild(a,dest){
+function compBuild(a,dest,st,opts){
   const mk=()=>{const g=a.createGain();g.channelCount=2;g.channelCountMode='explicit';return g;};
   const inp=mk(),out=mk(),dry=mk(),wetG=mk(),mixG=mk(),sc=mk();
   const hp=a.createBiquadFilter();hp.type='highpass';hp.Q.value=0.7071;hp.frequency.value=5;
   inp.connect(dry);dry.connect(out);wetG.gain.value=0;wetG.connect(out);
   inp.connect(mixG);mixG.connect(hp);sc.connect(hp);out.connect(dest);
-  const C={a,inp,out,dry,wetG,mixG,sc,hp,node:null,grDb:0};a.__comp=C;compApply(C,false);compEnsureWorklet(C);return C;
+  const C={a,inp,out,dry,wetG,mixG,sc,hp,node:null,grDb:0,st:st||(()=>masterComp)};if(!(opts&&opts.chan)) a.__comp=C;(a.__comps=a.__comps||[]).push(C);compApply(C,false);compEnsureWorklet(C);return C;
 }
 function compApply(C,smooth){
-  if(!C) return;const a=C.a,t=a.currentTime,c=masterComp,on=c.on&&!!C.node;
+  if(!C) return;const c=C.st();if(!c) return;const a=C.a,t=a.currentTime,on=c.on&&!!C.node;
   const set=(gn,x)=>{gn.cancelScheduledValues(t);if(smooth){gn.setValueAtTime(gn.value,t);gn.linearRampToValueAtTime(x,t+0.012);}else gn.value=x;};
   set(C.dry.gain,on?0:1);set(C.wetG.gain,on?1:0);
-  set(C.mixG.gain,(c.src==='mix'||!compSrcValid())?1:0);   // the watched sound: the mix itself, or (if the chosen source is gone) back to the mix
+  set(C.mixG.gain,(c.src==='mix'||!compSrcValid(c.src))?1:0);   // the watched sound: the mix itself, or (if the chosen source is gone) back to the mix
   C.hp.frequency.setValueAtTime(c.low<=20?5:c.low,t);
-  if(C.node) C.node.port.postMessage(compParams());
+  if(C.node) C.node.port.postMessage(compParams(c));
 }
-function compApplyLive(smooth){if(typeof LB!=='undefined'&&LB.comp) compApply(LB.comp,smooth);}
-function compGrDb(){const C=typeof LB!=='undefined'&&LB.comp;return(C&&masterComp.on&&C.node)?Math.max(0,C.grDb||0):0;}
+function compApplyLive(smooth){if(typeof LB==='undefined') return;if(LB.comp) compApply(LB.comp,smooth);LB.ch.forEach(b=>{if(b.comp) compApply(b.comp,smooth);});}
+function compGrDb(C){C=C||(typeof LB!=='undefined'&&LB.comp);const c=C&&C.st();return(C&&c&&c.on&&C.node)?Math.max(0,C.grDb||0):0;}
 function compAfterLoad(){compApplyLive(false);compSyncUI();}
 const COMP_PRESETS=[['Mix glue',[['Glue',{thr:-18,ratio:2,att:30,rel:200,knee:8,auto:true,mix:100,low:60}],['Punch',{thr:-14,ratio:4,att:15,rel:120,knee:4,auto:true,mix:100,low:80}],['Parallel squeeze',{thr:-30,ratio:8,att:5,rel:150,knee:6,auto:true,mix:40,low:60}]]],['Sidechain (pick a source)',[['Breathe',{thr:-26,ratio:4,att:5,rel:300,knee:6,auto:false,makeup:0,mix:100,low:20}],['Hard duck',{thr:-30,ratio:12,att:1,rel:200,knee:2,auto:false,makeup:0,mix:100,low:20}]]]];
+// ═══ Per-channel chains (N29): each channel carries its own compressor + soft wall in `channel.dyn`. Old songs have none = off. New channels start gentle and ON.
+// Channels use the SOFT wall only: it adds no delay, so every channel stays in step with the timeline (the look-ahead LIMIT would delay only the channels that use it).
+function chDynGentle(){return{comp:compNormalize({on:true,thr:-18,ratio:2,att:20,rel:200,knee:8,auto:true,mix:100,low:20}),wall:wallNormalize({on:true,mode:'soft',law:'c',ceil:-1,drive:0})};}
+function chDyn(ch){
+  if(!ch.dyn||!ch.dyn.comp||!ch.dyn.wall||ch.dyn.wall.mode!=='soft'){const d=ch.dyn||{};ch.dyn={comp:compNormalize(d.comp||{on:false}),wall:wallNormalize({...(d.wall||{on:false}),mode:'soft'})};}
+  return ch.dyn;
+}
+function chDynActive(ch){const d=chDyn(ch);return d.comp.on||d.wall.on;}
+function chById(id){return channels.find(c=>c.id===id)||null;}
+function chStFns(id){return{c:()=>{const ch=chById(id);return ch?chDyn(ch).comp:null;},w:()=>{const ch=chById(id);return ch?chDyn(ch).wall:null;}};}
+function masterOfflineNeeded(){return masterEq.on||masterEq.trim!==0||!masterTrackIsDefault()||masterWall.on||masterComp.on;}
+function chOfflineBuild(a){   // an export: one little chain for every channel that has its compressor or wall on, built up front so sidechains find their sources
+  if(a.__chBus) return;a.__chBus=new Map();const mIn=masterOfflineNeeded()?lbEqOffline(a):a.destination;
+  channels.forEach(ch=>{if(!chDynActive(ch)) return;const st=chStFns(ch.id);const wl=wallBuild(a,mIn,{st:st.w,soft:true,noTap:true});const cp=compBuild(a,wl.inp,st.c,{chan:true});a.__chBus.set(ch.id,cp.inp);});
+}
 const COMP_UP_KEY='trico_comp_presets';
 function compUserPresets(){try{const a=JSON.parse(localStorage.getItem(COMP_UP_KEY)||'[]');return Array.isArray(a)?a.filter(p=>p&&p.name):[];}catch(e){return[];}}
 function compSaveUserPresets(a){try{localStorage.setItem(COMP_UP_KEY,JSON.stringify(a));}catch(e){}}
 const compPresetKeys=['thr','ratio','att','rel','knee','makeup','auto','mix','low'];
 const logMap=(v,lo,hi)=>lo*Math.pow(hi/lo,v/1000),logInv=(x,lo,hi)=>Math.round(1000*Math.log(x/lo)/Math.log(hi/lo));
 function compSyncUI(){
-  const $=id=>document.getElementById(id);if(!$('cp-on')) return;const c=masterComp;
-  $('ms-comp').classList.toggle('on',c.on);$('cp-on').classList.toggle('on',c.on);$('cp-on').textContent=c.on?'ON':'OFF';
+  const $=id=>document.getElementById(id);if(!$('cp-on')) return;const c=CS();
+  $('ms-comp').classList.toggle('on',CS().on);chDynSyncButtons();document.querySelector('#comp-panel .wl-t').textContent='THE COMPRESSOR · '+(CPT?String((chById(CPT)||{}).suit||'channel').toUpperCase()+'':'MASTER');$('cp-on').classList.toggle('on',c.on);$('cp-on').textContent=c.on?'ON':'OFF';
   if(document.activeElement!==$('cp-src')){
-    let h='<option value="mix">THE MIX (compress itself)</option>';
+    let h=(CPT?'<option value="mix">THIS CHANNEL (compress itself)</option>':'<option value="mix">THE MIX (compress itself)</option>');
     const chs=channels.map((ch,i)=>'<option value="ch:'+ch.id+'">Channel · '+((ch.name||ch.suit||('channel '+(i+1)))+'').replace(/</g,'&lt;')+'</option>').join('');
     const lys=[layerMeta(0)].concat(extraLayers).map((l,i)=>'<option value="ly:'+layerIdOf(i)+'">Layer · '+((l&&l.name)||('Layer '+(i+1))).replace(/</g,'&lt;')+'</option>').join('');
     h+='<optgroup label="Watch a channel">'+chs+'</optgroup><optgroup label="Watch a layer">'+lys+'</optgroup>';$('cp-src').innerHTML=h;
@@ -4932,7 +4963,7 @@ function compSyncUI(){
   compDrawCurve();
 }
 function compDrawCurve(){
-  const cv=document.getElementById('cp-cv');if(!cv) return;const x=cv.getContext('2d'),W=cv.width,H=cv.height,c=masterComp;x.clearRect(0,0,W,H);
+  const cv=document.getElementById('cp-cv');if(!cv) return;const x=cv.getContext('2d'),W=cv.width,H=cv.height,c=CS();x.clearRect(0,0,W,H);
   const px=d=>6+(d+60)/60*(W-12),py=d=>H-6-(d+60)/66*(H-12),mk=compMakeupDb();
   x.strokeStyle='rgba(201,169,110,.12)';x.lineWidth=1;x.beginPath();[-48,-36,-24,-12].forEach(d=>{x.moveTo(px(d),py(-60));x.lineTo(px(d),py(6));x.moveTo(px(-60),py(d));x.lineTo(px(0),py(d));});x.stroke();
   x.strokeStyle='rgba(230,222,245,.2)';x.setLineDash([3,3]);x.beginPath();x.moveTo(px(-60),py(-60));x.lineTo(px(0),py(0));x.stroke();x.setLineDash([]);
@@ -4944,27 +4975,29 @@ function compDrawCurve(){
 }
 function compGrDraw(){
   const f=document.getElementById('cp-gr-f'),v=document.getElementById('cp-gr-v'),sr=document.getElementById('ms-cgr');if(!f) return;
-  const gr=masterComp.on?compGrDb():0;f.style.width=Math.min(100,gr/18*100)+'%';v.textContent=gr<0.05?'0.0':('−'+gr.toFixed(1));sr.textContent=masterComp.on?('GR −'+gr.toFixed(1)):'';
+  const C=CPT?((LB.ch.get(CPT)||{}).comp):LB.comp,gr=compGrDb(C);f.style.width=Math.min(100,gr/18*100)+'%';v.textContent=gr<0.05?'0.0':('−'+gr.toFixed(1));
+  const mg=masterComp.on?compGrDb():0;sr.textContent=masterComp.on?('GR −'+mg.toFixed(1)):'';
 }
 function compInit(){
   const $=id=>document.getElementById(id);if(!$('ms-comp')||$('ms-comp').__init) return;$('ms-comp').__init=true;
   document.body.appendChild($('comp-panel'));
-  const place=()=>{const r=$('ms-comp').getBoundingClientRect(),pn=$('comp-panel');pn.style.top=(r.bottom+6)+'px';pn.style.left=Math.max(8,Math.min(innerWidth-pn.offsetWidth-8,r.left-20))+'px';};
+  let anchor=$('ms-comp');const place=()=>{const r=anchor.getBoundingClientRect(),pn=$('comp-panel');pn.style.top=(r.bottom+6)+'px';pn.style.left=Math.max(8,Math.min(innerWidth-pn.offsetWidth-8,r.left-20))+'px';};
   const show=o=>{if(o){const w=$('wall-panel');if(w) w.classList.remove('show');}$('comp-panel').classList.toggle('show',o);if(o){place();compSyncUI();}};
-  $('ms-comp').addEventListener('click',e=>{e.stopPropagation();show(!$('comp-panel').classList.contains('show'));});
+  $('ms-comp').addEventListener('click',e=>{e.stopPropagation();const open=$('comp-panel').classList.contains('show');if(open&&!CPT){show(false);return;}CPT=null;anchor=$('ms-comp');show(true);compSyncUI();});
+  window.compOpenFor=(id,el)=>{const open=$('comp-panel').classList.contains('show');if(open&&CPT===id){show(false);return;}CPT=id;anchor=el;show(true);compSyncUI();};
   $('ms-wall').addEventListener('click',()=>$('comp-panel').classList.remove('show'));
   $('cp-x').addEventListener('click',()=>show(false));
-  document.addEventListener('pointerdown',e=>{const pn=$('comp-panel');if(pn.classList.contains('show')&&!pn.contains(e.target)&&e.target!==$('ms-comp')) show(false);});
+  document.addEventListener('pointerdown',e=>{const pn=$('comp-panel');if(pn.classList.contains('show')&&!pn.contains(e.target)&&e.target!==anchor&&!(e.target.closest&&e.target.closest('[data-dynch]'))) show(false);});
   addEventListener('resize',()=>{if($('comp-panel').classList.contains('show')) place();});
   const chg=fn=>{pushHistory();fn();compApplyLive(true);compSyncUI();saveState();};
-  $('cp-on').addEventListener('click',()=>chg(()=>{masterComp.on=!masterComp.on;}));
-  $('cp-auto').addEventListener('click',()=>chg(()=>{masterComp.auto=!masterComp.auto;}));
-  $('cp-silent').addEventListener('click',()=>chg(()=>{masterComp.silent=!masterComp.silent;}));
-  $('cp-src').addEventListener('change',()=>chg(()=>{masterComp.src=$('cp-src').value;}));
+  $('cp-on').addEventListener('click',()=>chg(()=>{CS().on=!CS().on;}));
+  $('cp-auto').addEventListener('click',()=>chg(()=>{CS().auto=!CS().auto;}));
+  $('cp-silent').addEventListener('click',()=>chg(()=>{CS().silent=!CS().silent;}));
+  $('cp-src').addEventListener('change',()=>chg(()=>{CS().src=$('cp-src').value;}));
   const sl=(id,key,conv,dflt)=>{let gest=false;const el=$(id);
-    el.addEventListener('input',()=>{if(!gest){gest=true;pushHistory();}masterComp[key]=conv(parseFloat(el.value));compApplyLive(true);compSyncUI();});
+    el.addEventListener('input',()=>{if(!gest){gest=true;pushHistory();}CS()[key]=conv(parseFloat(el.value));compApplyLive(true);compSyncUI();});
     el.addEventListener('change',()=>{gest=false;saveState();});
-    el.addEventListener('dblclick',()=>{pushHistory();masterComp[key]=dflt;compApplyLive(true);compSyncUI();saveState();});};
+    el.addEventListener('dblclick',()=>{pushHistory();CS()[key]=dflt;compApplyLive(true);compSyncUI();saveState();});};
   const r1=x=>Math.round(x*10)/10;
   sl('cp-thr','thr',r1,-18);sl('cp-ratio','ratio',r1,4);sl('cp-knee','knee',r1,6);sl('cp-mk','makeup',r1,0);sl('cp-mix','mix',Math.round,100);
   sl('cp-att','att',v=>{const m=logMap(v,0.1,100);return m<10?r1(m):Math.round(m);},10);sl('cp-rel','rel',v=>Math.round(logMap(v,10,1000)),150);sl('cp-low','low',v=>{const m=Math.round(logMap(v,20,500));return m<=21?20:m;},20);
@@ -4972,11 +5005,11 @@ function compInit(){
   ps.addEventListener('change',()=>{const v=ps.value;if(v==='c') return;let p=null;
     if(v.startsWith('b:')) p=COMP_PRESETS[+v.split(':')[1]][1][+v.split(':')[2]][1];else p=compUserPresets()[+v.split(':')[1]];
     if(!p){compSyncUI();return;}
-    pushHistory();const keep={src:masterComp.src,silent:masterComp.silent};masterComp=compNormalize({...masterComp,...p,on:true,...(p.src?{}:keep)});compApplyLive(true);compSyncUI();saveState();});
+    pushHistory();const keep={src:CS().src,silent:CS().silent};CSset(compNormalize({...CS(),...p,on:true,...(p.src?{}:keep)}));compApplyLive(true);compSyncUI();saveState();});
   $('cp-psave').addEventListener('click',()=>{const btn=$('cp-psave');if(btn._busy) return;btn._busy=true;
     const inp=document.createElement('input');inp.type='text';inp.placeholder='name';inp.style.width='90px';btn.replaceWith(inp);inp.focus();let done=false;
     const fin=ok=>{if(done) return;done=true;const nm=inp.value.trim().slice(0,40);
-      if(ok&&nm){const up=compUserPresets().filter(p=>p.name!==nm);const o={name:nm,src:masterComp.src,silent:masterComp.silent};compPresetKeys.forEach(k=>o[k]=masterComp[k]);up.push(o);compSaveUserPresets(up);}
+      if(ok&&nm){const up=compUserPresets().filter(p=>p.name!==nm);const o={name:nm,src:CS().src,silent:CS().silent};compPresetKeys.forEach(k=>o[k]=CS()[k]);up.push(o);compSaveUserPresets(up);}
       inp.replaceWith(btn);btn._busy=false;compSyncUI();};
     inp.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')fin(true);else if(e.key==='Escape')fin(false);});inp.addEventListener('blur',()=>fin(true));});
   $('cp-pdel').addEventListener('click',()=>{const v=ps.value;if(!v.startsWith('u:')) return;const up=compUserPresets();up.splice(+v.split(':')[1],1);compSaveUserPresets(up);compSyncUI();});
@@ -5001,9 +5034,9 @@ const CHAR_DYN={
 };
 function charApplyDynamics(name){   // call after pushHistory()
   const d=CHAR_DYN[name];if(!d) return false;
-  masterComp=compNormalize({...masterComp,...d.c,on:true,auto:true,src:'mix',silent:false,mix:100});
+  masterComp=compNormalize({...masterComp,...d.c,on:true,auto:true,src:'mix',silent:false,mix:100});   // always the Master chain
   masterWall=wallNormalize({...masterWall,...d.w,on:true});
-  compApplyLive(true);wallApplyLive(true);compSyncUI();wallSyncUI();return true;
+  CPT=null;WLT=null;compApplyLive(true);wallApplyLive(true);compSyncUI();wallSyncUI();return true;
 }
 // Voices now: every oscillator / noise burst that is sounding at this moment (live playback only)
 const VOICE_LOG=[];
@@ -5088,6 +5121,7 @@ function newChannel(suit=null){
     grad:(suit&&suit!=='drums')?defaultGrad(suit):null,
     muted:false,solo:false,vol:0.8,pan:0,
     clockDiv:1,
+    dyn:chDynGentle(),   // new channels start with a gentle compressor + soft wall; old songs have none (= off)
     effects:{
       adsr:{on:false,blend:'normal',opacity:100,attack:10,decay:100,sustain:70,release:300},
       rgbParticle:{on:false,depth:50,ctl:rgbCtlFresh()},
@@ -6509,7 +6543,12 @@ function buildLabBar(channel,ci){
     closeFxAddMenu();render();
   });
   plus.addEventListener('click',e=>{e.stopPropagation();openFxAddMenu(channel,ci,plus);});
-  bar.appendChild(btn);
+  const row=document.createElement('div');row.className='fx-chain';
+  [['c','COMP','Compressor on this channel (lit = on). Click to open its panel.'],['w','LIMIT','Soft wall (limiter) on this channel (lit = on). Click to open its panel.']].forEach(([k,lbl,tip])=>{
+    const b=document.createElement('button');b.className='tb fx-chain-btn';b.textContent=lbl;b.title=tip;b.dataset.dynch=channel.id;b.dataset.dyn=k;
+    b.classList.toggle('on',k==='c'?chDyn(channel).comp.on:chDyn(channel).wall.on);
+    b.addEventListener('click',e=>{e.stopPropagation();(k==='c'?compOpenFor:wallOpenFor)(channel.id,b);});row.appendChild(b);});
+  bar.appendChild(row);bar.appendChild(btn);
   return bar;
 }
 
