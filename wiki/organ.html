@@ -1032,7 +1032,7 @@ body.nl-dragging,body.nl-dragging *{cursor:ew-resize!important;user-select:none!
 <div id="organ-sticky-header">
 <div id="bar">
   <div id="title-wrap">
-    <h1>TRICKNO · ORGAN <span id="app-version" title="Which build of the organ this is. The number matches the section in the physics key and the commit message.">N29 · Dec 26</span></h1>
+    <h1>TRICKNO · ORGAN <span id="app-version" title="Which build of the organ this is. The number matches the section in the physics key and the commit message.">N30 · Dec 26</span></h1>
     <span id="current-song-name" class="unsaved">· Untitled — unsaved</span>
   </div>
   <div class="sep"></div>
@@ -1191,7 +1191,7 @@ body.nl-dragging,body.nl-dragging *{cursor:ew-resize!important;user-select:none!
       <button id="eq-adapt" title="ADAPTIVE Q: while lit, a bell gets narrower the more you boost or cut it (as many analog-style EQs do), so big moves stay focused instead of smearing. Applies to all bell bands.">ADAPT Q</button>
       <button id="eq-aud" title="AUDITION: while this is lit, holding a dot (dragging it) plays only what that band is working on: the slice around a bell or notch, or the part a cut removes. Nothing is changed or saved.">AUDITION</button>
       <button id="eq-view" title="Switch between the eight parametric BANDS and the COLOR wheel filter.">VIEW: BANDS</button>
-      <span class="an-grp"><span style="white-space:nowrap">PRESET</span><select id="eq-preset" title="Starting points. Choosing a musician or game preset also sets the COMPRESSOR and the LIMITER (change any of them afterwards on their own). Choosing one fills the bands and switches the EQ on; your trim is kept. Every preset has a Stereo, a Mid/Side and a Left/Right version: you get the one for the MODE you are in. Undo brings back what you had."></select></span><button id="eq-psave" title="Save the current eight bands as a preset of your own (kept in this browser)">SAVE</button><button id="eq-pdel" title="Delete the selected preset of yours">DEL</button>
+      <span class="an-grp"><span style="white-space:nowrap">PRESET</span><select id="eq-preset" title="Starting points. Choosing a musician or game preset also sets the COMPRESSOR and the LIMITER (change any of them afterwards on their own). Choosing one fills the bands and switches the EQ on; your trim is kept. Every preset has a Stereo, a Mid/Side and a Left/Right version: you get the one for the MODE you are in. Undo brings back what you had."></select><select id="eq-flavor" title="Which limiter the musician presets use. AS WRITTEN = each preset's own choice. CLASSIC = the look-ahead limiter. LIGHT c / LIGHT ZENO = the physics curves. Changing this re-applies the limiter of the last musician you picked, so you can hear the same character three ways." style="max-width:118px"><option value="w">LIMITER: as written</option><option value="classic">LIMITER: classic</option><option value="c">LIMITER: light c</option><option value="zeno">LIMITER: light Zeno</option></select></span><button id="eq-psave" title="Save the current eight bands as a preset of your own (kept in this browser)">SAVE</button><button id="eq-pdel" title="Delete the selected preset of yours">DEL</button>
       <span>SCALE</span><input id="eq-scale" title="Scales every band's gain at once: 100% = as drawn, 0% = flat, 200% = double. Click and type, or scroll over it."><span>%</span>
       <span>TRIM</span><input id="eq-trim" title="Master output level in dB (0 = unchanged)"><span>DB</span><button id="eq-reset" title="Put all eight bands back to their starting values (and trim to 0)">RESET</button>
       <span class="an-sp" style="flex-basis:100%">Drag a dot: across = frequency, up/down = gain (or Q on cuts and notch). Alt-drag or scroll = Q. Shift = fine. Click a number to switch a band on or off.</span></div>
@@ -3549,7 +3549,12 @@ function eqPresetSync(){
   if([...sel.options].some(o=>o.value===v)) sel.value=v;else sel.value='c';
   const del=document.getElementById('eq-pdel');if(del) del.disabled=!sel.value.startsWith('u:');
 }
-function eqInitUI(){
+function charFlavorInit(){
+  const sel=document.getElementById('eq-flavor');if(!sel||sel.__init) return;sel.__init=true;
+  sel.addEventListener('change',()=>{CHAR_FLAVOR=sel.value;if(!CHAR_LAST||!CHAR_DYN[CHAR_LAST]) return;
+    pushHistory();const d=CHAR_DYN[CHAR_LAST];CPT=null;WLT=null;masterWall=wallNormalize({...masterWall,...charWall(d.w),on:true});wallApplyLive(true);wallSyncUI();saveState();});
+}
+function eqInitUI(){charFlavorInit();
   const wrap=document.getElementById('eq-bands');if(!wrap) return;
   wrap.innerHTML=masterEq.bands.map((b,i)=>`<button class="eq-b" title="Band ${i+1}: click to switch on or off (Shift-click selects without switching)">${i+1}</button>`).join('');
   [...wrap.children].forEach((el,i)=>el.addEventListener('click',e=>{
@@ -5032,10 +5037,16 @@ const CHAR_DYN={
  'Metroid · hard squares':{c:{thr:-18,ratio:4,att:1,rel:80,knee:0,low:40},w:{mode:'limit',ceil:-1,drive:5,rel:50}},
  'Tape loop · worn reel':{c:{thr:-20,ratio:2.5,att:25,rel:300,knee:10,low:60},w:{mode:'soft',ceil:-3,drive:3}}
 };
+let CHAR_FLAVOR='w',CHAR_LAST=null;   // how the musician presets set the limiter; and which musician was picked last
+function charWall(w){   // the limiter settings a musician preset asks for, in the chosen flavour (ceiling and drive are kept)
+  if(CHAR_FLAVOR==='classic') return{...w,mode:'limit',rel:w.rel||120};
+  if(CHAR_FLAVOR==='c'||CHAR_FLAVOR==='zeno') return{...w,mode:'soft',law:CHAR_FLAVOR};
+  return w;
+}
 function charApplyDynamics(name){   // call after pushHistory()
   const d=CHAR_DYN[name];if(!d) return false;
   masterComp=compNormalize({...masterComp,...d.c,on:true,auto:true,src:'mix',silent:false,mix:100});   // always the Master chain
-  masterWall=wallNormalize({...masterWall,...d.w,on:true});
+  CHAR_LAST=name;masterWall=wallNormalize({...masterWall,...charWall(d.w),on:true});
   CPT=null;WLT=null;compApplyLive(true);wallApplyLive(true);compSyncUI();wallSyncUI();return true;
 }
 // Voices now: every oscillator / noise burst that is sounding at this moment (live playback only)
