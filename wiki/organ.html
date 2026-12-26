@@ -261,6 +261,7 @@ body{background:var(--bg);font-family:'EB Garamond',serif;color:var(--text);min-
 .fx-body input.dim{opacity:.45;}
 .fx-body-v{font-size:9px;min-width:34px;text-align:right;color:rgba(201,169,110,.85);}
 .fx-chain-btn{flex:1;padding:2px 4px;font-size:9px;letter-spacing:.12em;}
+.fx-chain-btn.byp,#ms-byp.byp{background:rgba(224,184,74,.22);border-color:#e0b84a;color:#e0b84a;}
 .fx-chain-btn.on{background:var(--gf);border-color:var(--gold);color:var(--gold);}
 .fx-lab-btn:hover{border-color:rgba(201,169,110,.65);color:var(--gold);}
 .fx-lab-btn.active{border-color:var(--gold);color:var(--gold);background:var(--gf);}
@@ -1037,7 +1038,7 @@ body.nl-dragging,body.nl-dragging *{cursor:ew-resize!important;user-select:none!
 <div id="organ-sticky-header">
 <div id="bar">
   <div id="title-wrap">
-    <h1>TRICKNO · ORGAN <span id="app-version" title="Which build of the organ this is. The number matches the section in the physics key and the commit message.">N31 · Dec 26</span></h1>
+    <h1>TRICKNO · ORGAN <span id="app-version" title="Which build of the organ this is. The number matches the section in the physics key and the commit message.">N32 · Dec 26</span></h1>
     <span id="current-song-name" class="unsaved">· Untitled — unsaved</span>
   </div>
   <div class="sep"></div>
@@ -1145,6 +1146,7 @@ body.nl-dragging,body.nl-dragging *{cursor:ew-resize!important;user-select:none!
   <span id="ms-cgr" title="How many dB the compressor is taking off right now"></span>
   <button id="ms-wall" class="tb ms-dev" title="The Wall (limiter): a ceiling nothing can pass. Lit = on. Click for its panel.">LIMITER</button>
   <span id="ms-gr" title="How many dB the wall is taking off right now"></span>
+  <button id="ms-byp" class="tb ms-dev" title="A/B: hear everything WITHOUT the compressors and limiters (master and every channel), at the same loudness. Your settings are untouched and an export still uses them. Click again to come back.">A/B</button>
   <span class="ms-sep"></span>
   <span id="ms-voices" title="Voices now: oscillators and noise bursts sounding at this moment. Each note is one or two; each drum hit is one or two.">VOICES <b>0</b></span>
 </div>
@@ -2977,7 +2979,7 @@ function lbOut(a,channel){
   const id=channel&&channel.id;if(!id) return m;
   let b=LB.ch.get(id);
   if(!b){const g=a.createGain();g.channelCount=2;g.channelCountMode='explicit';
-    const st=chStFns(id),wl=wallBuild(a,m,{st:st.w,soft:true,chan:true}),cp=compBuild(a,wl.inp,st.c,{chan:true});g.connect(cp.inp);   // channel bus → compressor → soft wall → master bus
+    const st=chStFns(id),wl=wallBuild(a,m,{st:st.w,soft:true,chan:true,cid:id}),cp=compBuild(a,wl.inp,st.c,{chan:true,cid:id});g.connect(cp.inp);   // channel bus → compressor → soft wall → master bus
     b={g,tap:lbTap(a,g,1024),db:LB_FLOOR,hold:LB_FLOOR,holdT:0,comp:cp,wall:wl};LB.ch.set(id,b);}
   return b.g;
 }
@@ -3013,6 +3015,7 @@ function lbTick(){
   LB.raf=requestAnimationFrame(lbTick);
   const a=LB.ctx;if(!a||document.hidden) return;
   LB.frame++;
+  if(!(LB.frame%3)) bypTick();
   if(!(LB.frame%4)&&(masterWall.on||WLT||document.getElementById('ms-gr').textContent)) wallGrDraw();
   if(!(LB.frame%4)&&(masterComp.on||CPT||document.getElementById('ms-cgr').textContent)) compGrDraw();
   if(!(LB.frame%6)){const vb=document.querySelector('#ms-voices b');if(vb){const n=voiceCount(a);if(vb.__n!==n){vb.__n=n;vb.textContent=n;}}}
@@ -3691,6 +3694,7 @@ function anPlace(){
   p.style.left=AN.x+'px';p.style.top=AN.y+'px';p.style.width=AN.w+'px';p.style.height=AN.h+'px';
 }
 function masterStripInit(){
+  const bp=document.getElementById('ms-byp');if(bp&&!bp.__init){bp.__init=true;bp.addEventListener('click',()=>bypToggle(null));}
   const $=id=>document.getElementById(id);if(!$('ms-vol')||$('ms-vol').__init) return;$('ms-vol').__init=true;
   let gest=false;const startG=()=>{if(!gest){gest=true;pushHistory();}};
   $('ms-vol').addEventListener('input',e=>{startG();const db=parseFloat(e.target.value);masterTrack.vol=db<=-59.9?0:Math.pow(10,db/20);masterTrackApply(true);masterTrackSyncUI();});
@@ -4741,26 +4745,27 @@ function wallBuild(a,dest,opts){opts=opts||{};
   inp.connect(dry);dry.connect(out);
   sPre.connect(sh);sh.connect(sPost);sPost.connect(sG);sG.connect(out);
   lG.gain.value=0;sG.gain.value=0;lG.connect(out);out.connect(dest);
-  const W={a,inp,out,dry,sPre,sh,sPost,sG,lG,node:null,law:'c',soft:false,grLin:1,st:opts.st||(()=>masterWall),softOnly:!!opts.soft,tap:opts.noTap?null:lbTap(a,inp,1024)};
-  if(opts.chan&&!opts.noTap) W.otap=lbTap(a,out,1024);
+  const W={a,inp,out,dry,sPre,sh,sPost,sG,lG,node:null,law:'c',soft:false,grLin:1,match:1,cid:opts.cid,st:opts.st||(()=>masterWall),softOnly:!!opts.soft,tap:opts.noTap?null:lbTap(a,inp,1024)};
+  if(!opts.noTap) W.otap=lbTap(a,out,1024);
+  if(!(a instanceof OfflineAudioContext)) (a.__walls=a.__walls||[]).push(W);
   wallApply(W,false);if(!W.softOnly) wallEnsureWorklet(W);return W;
 }
 function wallApply(W,smooth){
   if(!W) return;const w=W.st();if(!w) return;const a=W.a,t=a.currentTime;
-  const C=Math.pow(10,w.ceil/20),g=Math.pow(10,w.drive/20);
-  const limitOk=!!W.node,wantLimit=w.on&&w.mode==='limit'&&limitOk,wantSoft=w.on&&(w.mode==='soft'||(w.mode==='limit'&&!limitOk));
+  const C=Math.pow(10,w.ceil/20),g=Math.pow(10,w.drive/20),byp=wallByp(W),won=w.on&&!byp;
+  const limitOk=!!W.node,wantLimit=won&&w.mode==='limit'&&limitOk,wantSoft=won&&(w.mode==='soft'||(w.mode==='limit'&&!limitOk));
   const set=(gn,x)=>{gn.cancelScheduledValues(t);if(smooth){gn.setValueAtTime(gn.value,t);gn.linearRampToValueAtTime(x,t+0.012);}else gn.value=x;};
   if(W.law!==w.law){W.sh.curve=wallCurve(w.law);W.law=w.law;}
   set(W.sPre.gain,g/(C*WALL_K));set(W.sPost.gain,C);
   if(wantSoft&&!W.soft){W.inp.connect(W.sPre);W.soft=true;}
-  set(W.dry.gain,w.on?0:1);set(W.sG.gain,wantSoft?1:0);set(W.lG.gain,wantLimit?1:0);
-  if(!wantSoft&&W.soft){const tok=W.tok=(W.tok||0)+1;setTimeout(()=>{const w2=W.st()||w;if(W.tok===tok&&!(w2.on&&(w2.mode==='soft'||!W.node))){try{W.inp.disconnect(W.sPre);}catch(e){}W.soft=false;}},60);}
+  set(W.dry.gain,won?0:((byp&&w.on)?W.match:1));set(W.sG.gain,wantSoft?1:0);set(W.lG.gain,wantLimit?1:0);
+  if(!wantSoft&&W.soft){const tok=W.tok=(W.tok||0)+1;setTimeout(()=>{const w2=W.st()||w;if(W.tok===tok&&!(w2.on&&!wallByp(W)&&(w2.mode==='soft'||!W.node))){try{W.inp.disconnect(W.sPre);}catch(e){}W.soft=false;}},60);}
   if(W.node) W.node.port.postMessage({on:wantLimit,ceil:C,drive:g,rel:w.rel});
 }
 function wallParams(){const w=masterWall;return{on:w.on&&w.mode==='limit',ceil:Math.pow(10,w.ceil/20),drive:Math.pow(10,w.drive/20),rel:w.rel};}
 function wallApplyLive(smooth){if(typeof LB==='undefined') return;if(LB.wall) wallApply(LB.wall,smooth);LB.ch.forEach(b=>{if(b.wall) wallApply(b.wall,smooth);});}
 function wallGrDb(W){   // how many dB the wall is taking off right now (positive number)
-  W=W||(typeof LB!=='undefined'&&LB.wall);const w=W&&W.st();if(!W||!w||!w.on) return 0;
+  W=W||(typeof LB!=='undefined'&&LB.wall);const w=W&&W.st();if(!W||!w||!w.on||wallByp(W)) return 0;
   if(w.mode==='limit'&&W.node){const g=W.grLin>0?W.grLin:1;return Math.max(0,-20*Math.log10(g));}
   if(!W.tap) return 0;
   const[pl,pr]=lbPeaks(W.tap),pin=Math.max(pl,pr)*Math.pow(10,w.drive/20),[ol,or]=W.otap?lbPeaks(W.otap):lbPeaks(LB.mTap),pout=Math.max(ol,or);
@@ -4858,6 +4863,25 @@ function wallInit(){
 // (a channel or a layer) while turning down the whole mix, the way a pad can breathe with the kick. Place in the chain: EQ → COMPRESSOR → Master fader → Wall.
 // The gain moves toward its target with a time constant τ (attack when the level is rising, release when falling): dG/dt = (target − G)/τ, the same drag law as ΔtRTVI, τ = inertia ÷ resistance.
 // No look-ahead, so no delay: the timeline stays exact. Off = a plain wire (bit-for-bit the old sound).
+// ═══ A/B bypass (N32): hear the song without the compressors and limiters, at the SAME loudness. A listening aid only: nothing is changed in your settings, it is not saved, and an export always uses your real settings.
+// While a chain is working, a meter on each side of it measures its average loudness change (~1 s memory). When bypassed, the plain signal is given exactly that gain, so a louder-because-unprocessed bypass cannot fool the ear.
+let BYP_ALL=false;const BYP_CH=new Set();
+function bypActive(cid){return BYP_ALL||(cid?BYP_CH.has(cid):false);}
+function compByp(C){return !(C.a instanceof OfflineAudioContext)&&bypActive(C.cid);}
+function wallByp(W){return !(W.a instanceof OfflineAudioContext)&&bypActive(W.cid);}
+function bypRms(tap){tap.L.getFloatTimeDomainData(tap.bl);tap.R.getFloatTimeDomainData(tap.br);let e=0;for(let i=0;i<tap.bl.length;i++){e+=tap.bl[i]*tap.bl[i]+tap.br[i]*tap.br[i];}return e/(2*tap.bl.length);}
+function bypMeasure(X,tin,tout,active){   // X.match = how much louder (or quieter) the chain makes things, on average
+  if(!tin||!tout||!active) return;const ei=bypRms(tin),eo=bypRms(tout);if(ei<1e-9) return;
+  X.ei=(X.ei||0)*0.96+ei*0.04;X.eo=(X.eo||0)*0.96+eo*0.04;const r=Math.sqrt(X.eo/Math.max(X.ei,1e-12));X.match=Math.max(0.0625,Math.min(4,r));
+}
+function bypTick(){const a=LB.ctx;if(!a) return;
+  (a.__comps||[]).forEach(C=>{const c=C.st();bypMeasure(C,C.tIn,C.tOut,c&&c.on&&C.node&&!compByp(C));});
+  (a.__walls||[]).forEach(W=>{const w=W.st();bypMeasure(W,W.tap,W.otap,w&&w.on&&!wallByp(W));});}
+function bypSync(){
+  const m=document.getElementById('ms-byp');if(m){m.classList.toggle('byp',BYP_ALL);m.textContent=BYP_ALL?'A/B · BYPASSED':'A/B';}
+  document.querySelectorAll('[data-bypch]').forEach(b=>b.classList.toggle('byp',BYP_ALL||BYP_CH.has(b.dataset.bypch)));
+}
+function bypToggle(cid){if(cid){if(BYP_CH.has(cid)) BYP_CH.delete(cid);else BYP_CH.add(cid);}else BYP_ALL=!BYP_ALL;compApplyLive(true);wallApplyLive(true);bypSync();}
 let CPT=null,WLT=null;   // which channel the compressor / wall panel is editing (null = Master)
 function CS(){if(CPT){const ch=chById(CPT);if(ch) return chDyn(ch).comp;CPT=null;}return masterComp;}
 function CSset(o){if(CPT){const ch=chById(CPT);if(ch){chDyn(ch);ch.dyn.comp=o;return;}}masterComp=o;}
@@ -4891,7 +4915,7 @@ class CompProc extends AudioWorkletProcessor{
 }
 registerProcessor('trickno-comp',CompProc);`;
 function compMakeupDb(){return masterComp.auto?0:masterComp.makeup;}   // AUTO is worked out live inside the worklet (loudness match); the curve picture shows it as 0
-function compParams(c=masterComp){return{on:c.on,thr:c.thr,ratio:c.ratio,knee:c.knee,att:c.att,rel:c.rel,mk:c.makeup,auto:c.auto,mix:c.mix/100};}
+function compParams(c=masterComp,off){return{on:c.on&&!off,thr:c.thr,ratio:c.ratio,knee:c.knee,att:c.att,rel:c.rel,mk:c.makeup,auto:c.auto,mix:c.mix/100};}
 function layerIdOf(i){return i===0?'L0':(extraLayers[i-1]&&extraLayers[i-1].id);}
 function compSrcValid(src){src=src||masterComp.src;if(src==='mix') return true;const id=src.slice(3);return src.startsWith('ch:')?channels.some(c=>c.id===id):(id==='L0'||extraLayers.some(l=>l.id===id));}
 function compRoute(a,panner,channel){   // every note goes to its output, and also to the sidechain of any compressor watching its channel or layer
@@ -4921,18 +4945,18 @@ function compBuild(a,dest,st,opts){
   const hp=a.createBiquadFilter();hp.type='highpass';hp.Q.value=0.7071;hp.frequency.value=5;
   inp.connect(dry);dry.connect(out);wetG.gain.value=0;wetG.connect(out);
   inp.connect(mixG);mixG.connect(hp);sc.connect(hp);out.connect(dest);
-  const C={a,inp,out,dry,wetG,mixG,sc,hp,node:null,grDb:0,st:st||(()=>masterComp)};if(!(opts&&opts.chan)) a.__comp=C;(a.__comps=a.__comps||[]).push(C);compApply(C,false);compEnsureWorklet(C);return C;
+  const C={a,inp,out,dry,wetG,mixG,sc,hp,node:null,grDb:0,match:1,cid:opts&&opts.cid,st:st||(()=>masterComp)};if(!(a instanceof OfflineAudioContext)){C.tIn=lbTap(a,inp,1024);C.tOut=lbTap(a,out,1024);}if(!(opts&&opts.chan)) a.__comp=C;(a.__comps=a.__comps||[]).push(C);compApply(C,false);compEnsureWorklet(C);return C;
 }
 function compApply(C,smooth){
-  if(!C) return;const c=C.st();if(!c) return;const a=C.a,t=a.currentTime,on=c.on&&!!C.node;
+  if(!C) return;const c=C.st();if(!c) return;const a=C.a,t=a.currentTime,byp=compByp(C),on=c.on&&!!C.node&&!byp;
   const set=(gn,x)=>{gn.cancelScheduledValues(t);if(smooth){gn.setValueAtTime(gn.value,t);gn.linearRampToValueAtTime(x,t+0.012);}else gn.value=x;};
-  set(C.dry.gain,on?0:1);set(C.wetG.gain,on?1:0);
+  set(C.dry.gain,on?0:((byp&&c.on)?C.match:1));set(C.wetG.gain,on?1:0);
   set(C.mixG.gain,(c.src==='mix'||!compSrcValid(c.src))?1:0);   // the watched sound: the mix itself, or (if the chosen source is gone) back to the mix
   C.hp.frequency.setValueAtTime(c.low<=20?5:c.low,t);
-  if(C.node) C.node.port.postMessage(compParams(c));
+  if(C.node) C.node.port.postMessage(compParams(c,byp));
 }
 function compApplyLive(smooth){if(typeof LB==='undefined') return;if(LB.comp) compApply(LB.comp,smooth);LB.ch.forEach(b=>{if(b.comp) compApply(b.comp,smooth);});}
-function compGrDb(C){C=C||(typeof LB!=='undefined'&&LB.comp);const c=C&&C.st();return(C&&c&&c.on&&C.node)?Math.max(0,C.grDb||0):0;}
+function compGrDb(C){C=C||(typeof LB!=='undefined'&&LB.comp);const c=C&&C.st();return(C&&c&&c.on&&C.node&&!compByp(C))?Math.max(0,C.grDb||0):0;}
 function compAfterLoad(){compApplyLive(false);compSyncUI();}
 const COMP_PRESETS=[['Mix glue',[['Glue',{thr:-18,ratio:2,att:30,rel:200,knee:8,auto:true,mix:100,low:60}],['Punch',{thr:-14,ratio:4,att:15,rel:120,knee:4,auto:true,mix:100,low:80}],['Parallel squeeze',{thr:-30,ratio:8,att:5,rel:150,knee:6,auto:true,mix:40,low:60}]]],['Sidechain (pick a source)',[['Breathe',{thr:-26,ratio:4,att:5,rel:300,knee:6,auto:false,makeup:0,mix:100,low:20}],['Hard duck',{thr:-30,ratio:12,att:1,rel:200,knee:2,auto:false,makeup:0,mix:100,low:20}]]]];
 // ═══ Per-channel chains (N29): each channel carries its own compressor + soft wall in `channel.dyn`. Old songs have none = off. New channels start gentle and ON.
@@ -6588,10 +6612,13 @@ function buildLabBar(channel,ci){
   });
   plus.addEventListener('click',e=>{e.stopPropagation();openFxAddMenu(channel,ci,plus);});
   const row=document.createElement('div');row.className='fx-chain';
+  {const ab=document.createElement('button');ab.className='tb fx-chain-btn fx-ab';ab.textContent='A/B';ab.dataset.bypch=channel.id;ab.title='Hear this channel WITHOUT its compressor and limiter, at the same loudness. Settings are untouched. Click again to return.';
+    ab.classList.toggle('byp',BYP_ALL||BYP_CH.has(channel.id));ab.addEventListener('click',e=>{e.stopPropagation();bypToggle(channel.id);});row.appendChild(ab);}
   [['c','COMP','Compressor on this channel (lit = on). Click to open its panel.'],['w','LIMIT','Soft wall (limiter) on this channel (lit = on). Click to open its panel.']].forEach(([k,lbl,tip])=>{
     const b=document.createElement('button');b.className='tb fx-chain-btn';b.textContent=lbl;b.title=tip;b.dataset.dynch=channel.id;b.dataset.dyn=k;
     b.classList.toggle('on',k==='c'?chDyn(channel).comp.on:chDyn(channel).wall.on);
     b.addEventListener('click',e=>{e.stopPropagation();(k==='c'?compOpenFor:wallOpenFor)(channel.id,b);});row.appendChild(b);});
+  row.appendChild(row.querySelector('.fx-ab'));   // A/B last
   const brow=document.createElement('div');brow.className='fx-body';
   const bl=document.createElement('span');bl.className='fx-body-l';bl.textContent='BODY';bl.title='One knob for the compressor and soft limiter together: more body = a firmer, thicker sound. It moves the real settings (open COMP / LIMIT to see them). Touching a setting by hand makes it read "custom".';
   const bs=document.createElement('input');bs.type='range';bs.min=0;bs.max=100;bs.step=1;bs.dataset.bodych=channel.id;bs.value=chDyn(channel).body==null?40:chDyn(channel).body;bs.title=bl.title;
