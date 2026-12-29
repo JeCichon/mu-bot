@@ -1049,7 +1049,7 @@ body.nl-dragging,body.nl-dragging *{cursor:ew-resize!important;user-select:none!
 <div id="organ-sticky-header">
 <div id="bar">
   <div id="title-wrap">
-    <div id="title-row"><h1>TRICKNO · ORGAN</h1><span id="app-version" title="Which build of the organ this is. The number matches the section in the physics key and the commit message.">N34 · Dec 28</span></div>
+    <div id="title-row"><h1>TRICKNO · ORGAN</h1><span id="app-version" title="Which build of the organ this is. The number matches the section in the physics key and the commit message.">N35 · Dec 29</span></div>
     <span id="current-song-name" class="unsaved">· Untitled — unsaved</span>
   </div>
   <div class="sep"></div>
@@ -6789,7 +6789,8 @@ function openFxAddMenu(channel,ci,anchor){
 }
 
 // ── Lab bar: the "Effects Lab +" button at the bottom of the channel header ──
-function buildLabBar(channel,ci){
+function buildLabBar(channel,ci,opts){
+  opts=opts||{};
   const bar=document.createElement('div');bar.className='fx-labbar';
   const open=chFlippedToEffects.has(ci);
   const btn=document.createElement('button');btn.className='fx-lab-btn'+(open?' active':'');
@@ -6825,7 +6826,7 @@ function buildLabBar(channel,ci){
   let gest=false;bs.addEventListener('input',()=>{if(!gest){gest=true;pushHistory();}bodyApply(channel,+bs.value);compApplyLive(true);wallApplyLive(true);chDynSyncButtons();if(CPT===channel.id) compSyncUI();if(WLT===channel.id) wallSyncUI();});
   bs.addEventListener('change',()=>{gest=false;saveState();});bs.addEventListener('dblclick',()=>{pushHistory();bodyApply(channel,40);bs.value=40;compApplyLive(true);wallApplyLive(true);chDynSyncButtons();saveState();});
   bs.addEventListener('click',e=>e.stopPropagation());brow.append(bl,bs,bv);
-  bar.appendChild(row);bar.appendChild(rrow);bar.appendChild(brow);bar.appendChild(btn);
+  bar.appendChild(row);bar.appendChild(rrow);bar.appendChild(brow);if(!opts.drum) bar.appendChild(btn);   // drum channels: chain row only (no Effects Lab yet)
   return bar;
 }
 
@@ -8899,6 +8900,11 @@ function buildTrackRow(channel,ci,hasSolo=false,inGroup=false,gi=-1){
     leftCol.appendChild(buildLabBar(channel,ci));
     if(fxOpen) leftCol.appendChild(buildEffectsRail(channel,ci));
     row.appendChild(leftCol);
+  } else if(isDrum){
+    // N35: drum channels get the same chain row (EQ · COMP · LIMIT · A/B, ROLE, BODY) under their header.
+    const leftCol=document.createElement('div');leftCol.className='track-left-col';
+    leftCol.appendChild(hdr);leftCol.appendChild(buildLabBar(channel,ci,{drum:true}));
+    row.appendChild(leftCol);
   } else {
     row.appendChild(hdr);
   }
@@ -9348,6 +9354,7 @@ instPicker.querySelectorAll('.inst-opt').forEach(opt=>{
     if(isDrum&&!wasDrum){
       channels[ci].grad=null;
       patterns.forEach(pat=>{pat.channelData[ci]=newChannelData('drums',pat.stepCount);});
+      {const dd=chDyn(channels[ci]);if(!dd.role&&dd.body===40&&!dd.eq.on) roleApply(channels[ci],'Drums');}   // an untouched channel that becomes drums starts with the Drums role (visible now: drums have the chain row)
     } else if(!isDrum&&wasDrum){
       channels[ci].grad=defaultGrad(suit);
       patterns.forEach(pat=>{pat.channelData[ci]=newChannelData(suit,pat.stepCount);});

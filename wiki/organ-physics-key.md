@@ -678,3 +678,25 @@ Version tag N32.
 - Drum channels have no Effects Lab header, so they show no ROLE/EQ buttons yet (parked with the drum system upgrade). The Drums role is available on any melodic channel.
 - **On hold:** colour-wheel control of the channel EQ (Justin's idea) — cheap stand-in is the colour on the EQ button.
 - Tests (headless): EQ off identical to N33; +15 dB low shelf @400 Hz → low band +11.7 dB, highs +0.2 dB; low cut 300 Hz → lows −5.6 dB; role/undo/reload/A-B all work; no page errors.
+
+---
+
+## N35 · Dec 29 — Drums join the channel chain (Drum Phase 1)
+- Drum channels now show the same chain row as melodic channels under their header: **EQ · COMP · LIMIT · A/B, ROLE, BODY** (no Effects Lab yet). The audio already ran through the channel bus (new drum channels were getting the gentle comp + wall with no way to see it); now it is visible and editable.
+- A channel switched to Drums via the instrument picker, if untouched (no role, BODY 40, EQ off), starts with the **Drums** role. Old songs stay off.
+- Soft wall flavour (c / ZENO) is already per channel in the LIMIT panel.
+- Test: chains off = bit-identical to N34; picker → role Drums with EQ on; panel title "THE WALL · DRUMS"; live drum bus has EQ + comp + wall; no page errors.
+
+### Justin's soft vs Zeno listening (drums, warm push, 'c' +6 dB drive)
+- Kick: **c** = harder, thumpier, scratchier front edge; **Zeno** = rounder, adds a "woomp" that sounds like a small pitch rise. He leans c, wants Zeno at times.
+- Snare / hats: nearly the same; c hits a little harder. At drive 14 both get louder; Zeno has "more space". Quiet bits stay put in both.
+- Conclusion: flavour is a kick / low-end choice → keep both, let the role pick the default.
+
+### Drum families and reference songs (Justin's picks; WEDGED sketches for Phase 2 roles)
+| Family | Idea | Reference |
+|---|---|---|
+| Storm | fast, dense; quick release; c wall, harder drive | Serpents Unleashed — Skeletonwitch |
+| Ceremony | skin/wood/hands; slower attack so the strike speaks; Zeno, gentle | 細雪 — WagakkiBand |
+| Room | air and silence; very light touch, almost no drive | Gemini (Birthday Song) — WHY? |
+| Machine | designed objects; pumping and hard limiting allowed; c wall | Glaze — Container |
+Phasing: Phase 2 = the four family roles; Phase 3 = per-drum chains + kick sidechain ducking the bass (one-click). Parked: circular / ring step view (one ring per drum, ring length = step count; clock-face / tree-ring metaphor; polyrhythm visible as gears).
