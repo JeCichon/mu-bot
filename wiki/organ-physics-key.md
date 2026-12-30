@@ -723,3 +723,14 @@ Phasing: Phase 2 = the four family roles; Phase 3 = per-drum chains + kick sidec
 - **Now:** the first touch records your current compressor/wall as BODY's *home* (home = the slider position you saw; role-set or hand-edited channels read "custom" and home = 40). The slider then shifts only threshold (−20 dB per full slider), ratio (+2 per full slider) and wall drive (up only, above 40) *from that home*. Everything else is untouched. Back at home = exactly the old settings (tested: Storm role → 70 → 10 → 90 → 40 gives Storm back, label included). A hand edit re-anchors BODY next time. Double-click returns to home. A chain that is off still switches on the gentle chain at the picked position (as before).
 - Stored in `dyn.bb` (home) and `dyn.ba` (last applied); older saves without them fall back to the old formula check.
 - **Exports ignore A/B by design** (measured: `drawn_A_B_bypassed.mp3` = `drawn.mp3`, same bands/loudness to 0.0 dB, differences only noise-hat randomness and mp3 coding). To compare dry vs chain in an export we need a deliberate "export dry" option (see the bridge ideas).
+
+---
+
+## N38 · Dec 30 — Export bridge ("ears" folder per song)
+Export popup gets two checkboxes (remembered): **Save with settings in a song folder** and **Also export a dry version**.
+- **Folder:** `Claudio/<song-name>/<YYYY-MM-DD_HHMM>/` (a new dated folder every export, nothing overwritten). First time the browser asks you to pick the Claudio folder; it remembers (Chrome asks to re-allow once per session). Without folder access (other browsers) it downloads one zip with the same folder layout inside.
+- **Contents:** the song (`<song>.mp3|wav`), `<song>_dry.*` (if ticked), `settings.json` (master + every channel: role, EQ bands, compressor, limiter, BODY, effects; arrangement; patterns), `score_map.json` (every note/drum hit: seconds, channel, n/d, card or drum, held steps, layer), `gr_trace.csv` (gain reduction in dB ≈21×/s for the master and every channel compressor, plus the master limiter in LIMIT mode; channel soft walls have no reading), `README.md`.
+- **Dry** = all EQ, compressors, limiters off (master and channels), master fader and effects kept. Exports use a fixed random seed, so wet and dry (and repeat exports) line up sample for sample (tested: reproducible).
+- Exports still ignore the A/B button on purpose.
+- Bug found on the way: offline channel compressors had no id, so their gain-reduction readings would have been filed under "master"; fixed.
+- Tested headless: wet/dry render, mock folder write (all 6 files), zip fallback opens cleanly. Not tested: the real Chrome folder picker (needs your click), MP3 encoding (the CDN is blocked here).

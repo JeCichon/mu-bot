@@ -998,6 +998,8 @@ body.nl-dragging,body.nl-dragging *{cursor:ew-resize!important;user-select:none!
 
 #export-popup{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:350;background:linear-gradient(150deg,#130f22,#09071a);border:1px solid rgba(201,169,110,.35);border-radius:8px;padding:18px;box-shadow:0 20px 60px rgba(0,0,0,.98);display:none;min-width:300px;max-width:92vw;}
 #export-popup.show{display:block;}
+#ep-opts{display:flex;flex-direction:column;gap:5px;margin:8px 0 10px;font-size:13px;color:var(--gold);}
+#ep-opts label{cursor:pointer;display:flex;align-items:center;gap:7px;}
 #ep-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;}
 #ep-title{font-family:'Cinzel',serif;font-size:11px;letter-spacing:.22em;color:var(--gold);}
 #ep-info{font-family:'EB Garamond',serif;font-size:13px;color:rgba(230,222,245,.75);margin-bottom:14px;line-height:1.55;}
@@ -1049,7 +1051,7 @@ body.nl-dragging,body.nl-dragging *{cursor:ew-resize!important;user-select:none!
 <div id="organ-sticky-header">
 <div id="bar">
   <div id="title-wrap">
-    <div id="title-row"><h1>TRICKNO · ORGAN</h1><span id="app-version" title="Which build of the organ this is. The number matches the section in the physics key and the commit message.">N37 · Dec 30</span></div>
+    <div id="title-row"><h1>TRICKNO · ORGAN</h1><span id="app-version" title="Which build of the organ this is. The number matches the section in the physics key and the commit message.">N38 · Dec 30</span></div>
     <span id="current-song-name" class="unsaved">· Untitled — unsaved</span>
   </div>
   <div class="sep"></div>
@@ -1317,6 +1319,10 @@ body.nl-dragging,body.nl-dragging *{cursor:ew-resize!important;user-select:none!
     <button id="ep-loop-up" title="One more loop">+</button>
   </div>
   <div id="ep-loop-note"></div>
+  <div id="ep-opts">
+    <label title="Saves the sound together with a text file of every setting, a note-by-note map and the compressors' gain reduction, in a folder named after the song. The first time, you pick your Claudio folder."><input type="checkbox" id="ep-pack"/> Save with settings in a song folder <span class="ep-hint">(Claudio)</span></label>
+    <label title="Renders the song a second time with every EQ, compressor and limiter switched off, so the two can be compared."><input type="checkbox" id="ep-dry"/> Also export a dry version <span class="ep-hint">(no EQ · compressor · limiter)</span></label>
+  </div>
   <div id="ep-format-row">
     <button id="ep-wav" class="tb ep-fmt-btn">⬇ WAV &nbsp;<span class="ep-hint">lossless · large</span></button>
     <button id="ep-mp3" class="tb ep-fmt-btn">⬇ MP3 &nbsp;<span class="ep-hint">192kbps · small</span></button>
@@ -2202,13 +2208,32 @@ function fmtSize(seconds,bitsPerSecond){
 }
 
 // ── Core render: run scheduler into OfflineAudioContext ─────────────────
-async function renderToBuffer(onProgress){
+// ═══ N38: the export bridge. Reproducible renders (a fixed random seed, so wet and dry line up), a DRY render (no EQ / compressor / limiter),
+// a record of every note and of the compressors' gain reduction, and a settings file — all packed into one folder per song for Claude's ears.
+let exportRec=null,exportGR=null,lastExport=null;
+function dryEnter(){
+  const sv={eqOn:masterEq.on,eqTrim:masterEq.trim,c:masterComp.on,w:masterWall.on,ch:channels.map(c=>c.dyn)};
+  masterEq.on=false;masterEq.trim=0;masterComp.on=false;masterWall.on=false;
+  channels.forEach(c=>{const d=chDyn(c);c.dyn={...d,eq:{...d.eq,on:false},comp:{...d.comp,on:false},wall:{...d.wall,on:false}};});
+  return sv;
+}
+function dryLeave(sv){masterEq.on=sv.eqOn;masterEq.trim=sv.eqTrim;masterComp.on=sv.c;masterWall.on=sv.w;channels.forEach((c,i)=>{c.dyn=sv.ch[i];});}
+async function renderToBuffer(onProgress,opts){
+  opts=opts||{};
+  const rnd=Math.random;let sd=0x9E3779B9;
+  Math.random=()=>{sd|=0;sd=sd+0x6D2B79F5|0;let t=Math.imul(sd^sd>>>15,1|sd);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};
+  const sv=opts.dry?dryEnter():null;
+  exportRec=opts.dry?null:{ev:[]};exportGR=opts.dry?null:{};
+  try{return await renderToBufferCore(onProgress);}
+  finally{Math.random=rnd;if(sv) dryLeave(sv);if(!opts.dry) lastExport={ev:exportRec.ev,gr:exportGR};exportRec=null;exportGR=null;}
+}
+async function renderToBufferCore(onProgress){
   const slots=buildExportSlots();
   const totalDur=calcExportDuration(slots);
   const SR=44100;
   const wallLat=(masterWall.on&&masterWall.mode==='limit'&&wallWorkletOk())?wallLatency(SR):0;   // the look-ahead limiter holds the sound back a few ms; the file is trimmed back into line
   const offCtx=new OfflineAudioContext(2,Math.ceil(totalDur*SR)+wallLat,SR);
-  exportCtx=offCtx;
+  exportCtx=offCtx;offCtx.__grRec=exportGR||null;
 
   // Save live state
   const savedActivePattern=activePatternIndex;
@@ -2297,6 +2322,7 @@ function exportRefreshInfo(){
     :(song?(loops>1?'The whole song plays through '+loops+' times, end to end; the last note\'s tail rings out once at the end.':'Raise this to repeat the whole song in the file.'):'');
 }
 function openExportPopup(){
+  try{const o=JSON.parse(localStorage.getItem('trico_export_opts')||'{}');document.getElementById('ep-pack').checked=!!o.pack;document.getElementById('ep-dry').checked=!!o.dry;}catch(e){}
   exportRefreshInfo();
   document.getElementById('ep-status').textContent='';
   document.getElementById('ep-progress-bar').style.width='0%';
@@ -2306,34 +2332,115 @@ function openExportPopup(){
 }
 function closeExportPopup(){exportPopup.classList.remove('show');}
 
-async function runExport(format){
-  const wavBtn=document.getElementById('ep-wav');
-  const mp3Btn=document.getElementById('ep-mp3');
-  const statusEl=document.getElementById('ep-status');
-  const barEl=document.getElementById('ep-progress-bar');
-  wavBtn.disabled=true;mp3Btn.disabled=true;
-  const songName=(currentSongName||'trickno-export').toLowerCase().replace(/[^a-z0-9]+/g,'-');
-
+// ── Folder bridge helpers ─────────────────────────────────────────────────
+function idbOpen(){return new Promise((res,rej)=>{const r=indexedDB.open('trickno-organ',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
+async function idbGet(k){const d=await idbOpen();return new Promise(res=>{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>res(null);});}
+async function idbSet(k,v){const d=await idbOpen();return new Promise(res=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>res(true);t.onerror=()=>res(false);});}
+async function claudioDirGet(){   // the Claudio folder: asked for once, remembered; null = use the zip fallback
+  if(typeof window.showDirectoryPicker!=='function') return null;
   try{
+    let h=await idbGet('claudioDir');
+    if(h){let p=await h.queryPermission({mode:'readwrite'});if(p!=='granted') p=await h.requestPermission({mode:'readwrite'});if(p==='granted') return h;}
+    h=await window.showDirectoryPicker({id:'claudio',mode:'readwrite'});try{await idbSet('claudioDir',h);}catch(e){}return h;
+  }catch(e){return null;}
+}
+async function dirWrite(root,path,data){   // path 'a/b/c.txt'
+  const parts=path.split('/');let d=root;for(let i=0;i<parts.length-1;i++) d=await d.getDirectoryHandle(parts[i],{create:true});
+  const fh=await d.getFileHandle(parts[parts.length-1],{create:true});const w=await fh.createWritable();await w.write(data);await w.close();
+}
+const CRC_T=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++) c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
+function crc32(u8){let c=0xFFFFFFFF;for(let i=0;i<u8.length;i++) c=CRC_T[(c^u8[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0;}
+async function zipFiles(files){   // files:[{path,data:Blob|string}] → a plain (uncompressed) zip Blob
+  const enc=new TextEncoder(),parts=[],cen=[];let off=0;
+  for(const f of files){
+    const u8=typeof f.data==='string'?enc.encode(f.data):new Uint8Array(await f.data.arrayBuffer()),nm=enc.encode(f.path),crc=crc32(u8);
+    const lh=new DataView(new ArrayBuffer(30));lh.setUint32(0,0x04034b50,true);lh.setUint16(4,20,true);lh.setUint16(6,0x0800,true);lh.setUint32(14,crc,true);lh.setUint32(18,u8.length,true);lh.setUint32(22,u8.length,true);lh.setUint16(26,nm.length,true);
+    parts.push(lh.buffer,nm,u8);
+    const ch=new DataView(new ArrayBuffer(46));ch.setUint32(0,0x02014b50,true);ch.setUint16(4,20,true);ch.setUint16(6,20,true);ch.setUint16(8,0x0800,true);ch.setUint32(16,crc,true);ch.setUint32(20,u8.length,true);ch.setUint32(24,u8.length,true);ch.setUint16(28,nm.length,true);ch.setUint32(42,off,true);
+    cen.push(ch.buffer,nm);off+=30+nm.length+u8.length;
+  }
+  let cs=0;cen.forEach(x=>cs+=x.byteLength||x.length);
+  const end=new DataView(new ArrayBuffer(22));end.setUint32(0,0x06054b50,true);end.setUint16(8,files.length,true);end.setUint16(10,files.length,true);end.setUint32(12,cs,true);end.setUint32(16,off,true);
+  return new Blob([...parts,...cen,end.buffer],{type:'application/zip'});
+}
+function exportSafe(o){try{return JSON.parse(JSON.stringify(o,(k,v)=>typeof v==='function'?undefined:v));}catch(e){return null;}}
+function exportGrTable(gr){   // 21.5 readings a second: time, then one column per compressor / limiter (dB of gain reduction)
+  const names={},cols=[];
+  Object.keys(gr||{}).forEach(k=>{
+    let nm=k==='master'?'master_comp':k==='wall'?'master_limiter':null;
+    if(!nm){const id=k.slice(3),ci=channels.findIndex(c=>c.id===id);nm='ch'+ci+'_'+((channels[ci]&&channels[ci].suit)||'x')+'_comp';}
+    cols.push([nm,gr[k]]);
+  });
+  const SR=44100,dt=2048/SR,n=cols.reduce((m,c)=>Math.max(m,c[1].length),0);
+  const lines=['time_s,'+cols.map(c=>c[0]).join(',')];
+  for(let i=0;i<n;i++) lines.push(((i+1)*dt-0.05).toFixed(3)+','+cols.map(c=>c[1][i]===undefined?'':(+c[1][i]).toFixed(2)).join(','));
+  const sum={};cols.forEach(([nm,v])=>{const a=v.filter(x=>isFinite(x));if(!a.length) return;const mean=a.reduce((x,y)=>x+y,0)/a.length;
+    sum[nm]={meanDb:+mean.toFixed(2),maxDb:+Math.max(...a).toFixed(2),pctOver1dB:+(100*a.filter(x=>x>1).length/a.length).toFixed(1),pctOver3dB:+(100*a.filter(x=>x>3).length/a.length).toFixed(1),pctOver6dB:+(100*a.filter(x=>x>6).length/a.length).toFixed(1)};});
+  return{csv:lines.join('\n')+'\n',summary:sum};
+}
+function exportSettingsDoc(info){
+  const ch=channels.map((c,i)=>{const d=chDyn(c);return{index:i,id:c.id,suit:c.suit,octave:c.octave,muted:c.muted,solo:c.solo,volume:c.vol,pan:c.pan,clockDiv:c.clockDiv,
+    role:roleLabel(c)||(d.role?'custom (was '+d.role+')':''),body:bodyState(c),
+    eq:{on:d.eq.on,bands:d.eq.bands.map((b,j)=>({band:CEQ_NAMES[j],f:b.f,gainDb:b.g,q:b.q}))},
+    compressor:{...d.comp,name:compLabel(d.comp)},limiter:{...d.wall,name:wallLabel(d.wall)},effects:exportSafe(c.effects)};});
+  return{app:'Trickno·Organ',version:(document.getElementById('app-version')||{}).textContent||'',exportedAt:new Date().toISOString(),song:currentSongName||'',
+    audio:{format:info.format,loops:info.loops,durationSec:+info.duration.toFixed(2),sampleRate:44100,dryVersionIncluded:info.dry},
+    tempo:{bpm:bpm,note:'tempo changes along the timeline are in the arrangement'},
+    master:{volume:masterTrack,eq:exportSafe(masterEq),compressor:{...exportSafe(masterComp),name:compLabel(masterComp)},limiter:{...exportSafe(masterWall),name:wallLabel(masterWall)}},
+    channels:ch,patterns:patterns.map((p,i)=>({index:i,name:p.name,steps:p.stepCount,tempo:p.tempo})),
+    arrangementClips:exportSafe(arrangementClips),extraLayers:exportSafe(extraLayers),
+    gainReductionSummary:info.grSummary,
+    note:'Exports always use the real settings; the A/B button is ignored on purpose. The dry version has every EQ, compressor and limiter off.'};
+}
+function exportReadme(name,stamp,info){
+  return `# ${name} — export ${stamp}
+Made by Trickno·Organ ${(document.getElementById('app-version')||{}).textContent||''}. This folder is for Claude's ears: numbers and pictures of the sound, not hearing. Justin's ears are the final judge.
+
+| File | What it is |
+|---|---|
+| ${name}.${info.format} | the song exactly as the organ plays it (with all settings) |
+${info.dry?`| ${name}_dry.${info.format} | the same song with every EQ, compressor and limiter OFF (same random seed, so the two line up sample for sample) |\n`:''}| settings.json | every setting: master and each channel (role, EQ bands, compressor, limiter, BODY, effects), arrangement, patterns |
+| score_map.json | every note and drum hit: [seconds, channel index, n=note/d=drum, card or drum name, held steps, layer] |
+| gr_trace.csv | gain reduction in dB about 21 times a second for each compressor (and the master limiter if it is in LIMIT mode). Channel soft walls have no reading |
+
+How to use: run \`listen.py\` on the audio, then read settings.json beside the numbers. Compare the wet and dry files to see what the chain did (loudness, crest factor, band by band).
+Time zero of score_map.json and gr_trace.csv is the start of the song in the audio file.
+`;
+}
+async function runExport(format){
+  const wavBtn=document.getElementById('ep-wav'),mp3Btn=document.getElementById('ep-mp3'),statusEl=document.getElementById('ep-status'),barEl=document.getElementById('ep-progress-bar');
+  const pack=document.getElementById('ep-pack').checked,dry=document.getElementById('ep-dry').checked;
+  try{localStorage.setItem('trico_export_opts',JSON.stringify({pack,dry}));}catch(e){}
+  wavBtn.disabled=true;mp3Btn.disabled=true;
+  const songName=(currentSongName||'trickno-export').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'trickno-export';
+  const enc=async(buffer,lo,hi)=>{statusEl.textContent='ENCODING '+format.toUpperCase()+'…';return format==='wav'?audioBufferToWav(buffer):await audioBufferToMp3(buffer,t=>{barEl.style.width=(lo+t*(hi-lo)).toFixed(1)+'%';});};
+  try{
+    const dirH=pack?await claudioDirGet():null;   // first, while the click still counts: asks for the Claudio folder once
+    const steps=dry?2:1;
     statusEl.textContent='RENDERING AUDIO…';
-    const buffer=await renderToBuffer(t=>{barEl.style.width=(t*100).toFixed(1)+'%';});
-
-    if(format==='wav'){
-      statusEl.textContent='ENCODING WAV…';
-      const blob=audioBufferToWav(buffer);
-      triggerDownload(blob,songName+'.wav');
+    const buffer=await renderToBuffer(t=>{barEl.style.width=(t*(dry?35:50)).toFixed(1)+'%';});
+    const info0=lastExport;
+    const wetBlob=await enc(buffer,dry?35:50,dry?50:100);
+    let dryBlob=null;
+    if(dry){statusEl.textContent='RENDERING DRY VERSION…';const db=await renderToBuffer(t=>{barEl.style.width=(50+t*25).toFixed(1)+'%';},{dry:true});dryBlob=await enc(db,75,100);}
+    if(!pack){
+      triggerDownload(wetBlob,songName+'.'+format);
+      if(dryBlob) setTimeout(()=>triggerDownload(dryBlob,songName+'_dry.'+format),400);
     } else {
-      statusEl.textContent='ENCODING MP3…';
-      const blob=await audioBufferToMp3(buffer,t=>{barEl.style.width=(50+t*50).toFixed(1)+'%';});
-      triggerDownload(blob,songName+'.mp3');
+      const d=new Date(),z=n=>String(n).padStart(2,'0'),stamp=d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())+'_'+z(d.getHours())+z(d.getMinutes());
+      const g=exportGrTable(info0.gr),info={format,loops:exportLoopsGet(),duration:buffer.duration,dry:!!dryBlob,grSummary:g.summary};
+      const files=[{path:songName+'.'+format,data:wetBlob}];
+      if(dryBlob) files.push({path:songName+'_dry.'+format,data:dryBlob});
+      files.push({path:'settings.json',data:JSON.stringify(exportSettingsDoc(info),null,1)},
+        {path:'score_map.json',data:JSON.stringify({channels:channels.map((c,i)=>({index:i,id:c.id,suit:c.suit})),events:info0.ev})},
+        {path:'gr_trace.csv',data:g.csv},{path:'README.md',data:exportReadme(songName,stamp,info)});
+      statusEl.textContent='SAVING FILES…';
+      if(dirH){for(const f of files) await dirWrite(dirH,songName+'/'+stamp+'/'+f.path,f.data);statusEl.textContent='SAVED to Claudio/'+songName+'/'+stamp;}
+      else{triggerDownload(await zipFiles(files.map(f=>({path:songName+'/'+stamp+'/'+f.path,data:f.data}))),songName+'_'+stamp+'.zip');statusEl.textContent='No folder access here, so a zip was downloaded: unzip it into your Claudio folder.';}
     }
-
     barEl.style.width='100%';
-    statusEl.textContent='DONE — downloading…';
-    setTimeout(()=>{
-      closeExportPopup();
-      barEl.style.width='0%';
-    },1500);
+    if(!pack) statusEl.textContent='DONE — downloading…';
+    setTimeout(()=>{closeExportPopup();barEl.style.width='0%';},pack?3500:1500);
   } catch(err){
     statusEl.textContent='ERROR: '+err.message;
     wavBtn.disabled=false;mp3Btn.disabled=false;
@@ -4756,7 +4863,7 @@ function wallEnsureWorklet(W){
   const p=(a.__wallMod=a.__wallMod||a.audioWorklet.addModule('data:application/javascript;base64,'+btoa(unescape(encodeURIComponent(WALL_SRC)))).catch(viaBlob));
   const ready=p.then(()=>{
     const nd=new AudioWorkletNode(a,'trickno-wall',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2],channelCount:2,channelCountMode:'explicit',processorOptions:wallParams()});   // start with the right settings: in an export nothing can be messaged in time
-    nd.port.onmessage=e=>{W.grLin=e.data;};
+    nd.port.onmessage=e=>{W.grLin=e.data;const R=a.__grRec;if(R) (R.wall=R.wall||[]).push(-20*Math.log10(Math.max(1e-6,e.data)));};
     W.inp.connect(nd);nd.connect(W.lG);W.node=nd;wallApply(W,false);
   }).catch(err=>{console.warn('Wall (limit mode) unavailable:',err);W.node=null;});
   if(a instanceof OfflineAudioContext) a.__wallReady=ready;
@@ -5008,7 +5115,7 @@ function compEnsureWorklet(C){
   const p=(a.__compMod=a.__compMod||a.audioWorklet.addModule('data:application/javascript;base64,'+btoa(unescape(encodeURIComponent(COMP_SRC)))).catch(viaBlob));
   const ready=p.then(()=>{
     const nd=new AudioWorkletNode(a,'trickno-comp',{numberOfInputs:2,numberOfOutputs:1,outputChannelCount:[2],channelCount:2,channelCountMode:'explicit',processorOptions:compParams(C.st()||masterComp)});
-    nd.port.onmessage=e=>{C.grDb=e.data;};
+    nd.port.onmessage=e=>{C.grDb=e.data;const R=a.__grRec;if(R){const k=C.cid?'ch:'+C.cid:'master';(R[k]=R[k]||[]).push(e.data);}};
     C.inp.connect(nd,0,0);C.hp.connect(nd,0,1);nd.connect(C.wetG);C.node=nd;compApply(C,false);
   }).catch(err=>{console.warn('Compressor unavailable:',err);C.node=null;});
   if(a instanceof OfflineAudioContext){(a.__compPs=a.__compPs||[]).push(ready);a.__compReady=Promise.all(a.__compPs);}
@@ -5075,7 +5182,7 @@ function chStFns(id){return{e:()=>{const ch=chById(id);return ch?chDyn(ch).eq:nu
 function masterOfflineNeeded(){return masterEq.on||masterEq.trim!==0||!masterTrackIsDefault()||masterWall.on||masterComp.on;}
 function chOfflineBuild(a){   // an export: one little chain for every channel that has its compressor or wall on, built up front so sidechains find their sources
   if(a.__chBus) return;a.__chBus=new Map();const mIn=masterOfflineNeeded()?lbEqOffline(a):a.destination;
-  channels.forEach(ch=>{if(!chDynActive(ch)) return;const st=chStFns(ch.id);const wl=wallBuild(a,mIn,{st:st.w,soft:true,noTap:true});const cp=compBuild(a,wl.inp,st.c,{chan:true});const eq=chEqBuild(a,cp.inp,st.e,{cid:ch.id});a.__chBus.set(ch.id,eq.inp);});
+  channels.forEach(ch=>{if(!chDynActive(ch)) return;const st=chStFns(ch.id);const wl=wallBuild(a,mIn,{st:st.w,soft:true,noTap:true});const cp=compBuild(a,wl.inp,st.c,{chan:true,cid:ch.id});const eq=chEqBuild(a,cp.inp,st.e,{cid:ch.id});a.__chBus.set(ch.id,eq.inp);});
 }
 // ═══ N34: the CHANNEL EQ (a compact version of the Master EQ) and ROLE presets ═══════════════════════════════════════════════════════════
 // Five fixed filters per channel: LOW CUT, LOW shelf, two BELLS, HIGH shelf. Same band record as the Master EQ ({on,type,f,g,q,lane}), so a channel EQ can open in the full Analyzer later.
@@ -6479,7 +6586,7 @@ function fireStep(step,t,clipBpm=null,endStep=null,patArg=null){
     if(!pd) return;
     if(ch.suit==='drums'&&pd.drumSteps){
       DRUM_SLOTS.forEach((_,si)=>{
-        if(pd.drumSteps[si][step]) scheduleDrumNote(si,t,ch.vol,pan,ch);
+        if(pd.drumSteps[si][step]){scheduleDrumNote(si,t,ch.vol,pan,ch);if(exportRec) exportRec.ev.push([+(t-0.05).toFixed(3),ci,'d',DRUM_SLOTS[si].title,0,curFireLayer]);}
       });
     } else if(pd.steps){
       const n=pd.steps[step];
@@ -6489,6 +6596,7 @@ function fireStep(step,t,clipBpm=null,endStep=null,patArg=null){
         const eff=getEffectiveColor(ch,n,step,pat.stepCount,pat);
         // Held for N steps: the same breath of silence at the end as a one-step note, so N=1 is exactly the old sound.
         const hold=Math.max(1,Math.min(stepLenOf(pd,step),room));
+        if(exportRec){const cd=BASE_CARDS.find(c=>c.n===n);exportRec.ev.push([+(t-0.05).toFixed(3),ci,'n',cd?cd.n+' '+cd.name:String(n),hold,curFireLayer]);}
         const d=hold===1?dur:(hold-1+NOTE_FACTOR)*stepDur;
         scheduleCardNote(n,t,d,ch.vol*(vel/127),octShift,eff,pan,clipBpm,ch);
       }
