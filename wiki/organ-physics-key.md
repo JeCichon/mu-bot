@@ -715,3 +715,11 @@ Phasing: Phase 2 = the four family roles; Phase 3 = per-drum chains + kick sidec
 - `listen.py` turns an mp3 into numbers and pictures (loudness, band shares, beat grid, per-4s table, spectrogram). It measures; Justin's ears decide. Detuning is deliberate (do not "correct" pitch).
 - Claude's check of `drawn.mp3` (matches the other chat's notes): −12.4 LUFS, true peak −0.55 dBTP, 93% of energy under 250 Hz (60–120 Hz alone 55%), crest 12–13 dB in the main section vs 7–8 dB in the finale (the finale is wall-limited; the main section is set by its spikes). Beat-synced dips are visible in the sub bands, but a kick's own decay looks the same, so signal alone cannot prove ducking.
 - Justin's vision: "a volcano of noise… beautiful sounds struggle their way out. Not in desperation but calm and patient listening bring out more details." Idea to test: slow sidechain ducking of the wash from the sounds that should surface (channel COMP SOURCE = the hidden channel; attack ~400 ms, release ~1.5 s, ratio 2, few dB).
+
+---
+
+## N37 · Dec 30 — BODY is now a non-destructive nudge
+- **Bug (Justin's report):** BODY overwrote attack, release, knee, makeup and ceiling with fixed numbers the first time it moved, so a role's or a hand-tuned sound never came back by moving the slider back (only Undo did).
+- **Now:** the first touch records your current compressor/wall as BODY's *home* (home = the slider position you saw; role-set or hand-edited channels read "custom" and home = 40). The slider then shifts only threshold (−20 dB per full slider), ratio (+2 per full slider) and wall drive (up only, above 40) *from that home*. Everything else is untouched. Back at home = exactly the old settings (tested: Storm role → 70 → 10 → 90 → 40 gives Storm back, label included). A hand edit re-anchors BODY next time. Double-click returns to home. A chain that is off still switches on the gentle chain at the picked position (as before).
+- Stored in `dyn.bb` (home) and `dyn.ba` (last applied); older saves without them fall back to the old formula check.
+- **Exports ignore A/B by design** (measured: `drawn_A_B_bypassed.mp3` = `drawn.mp3`, same bands/loudness to 0.0 dB, differences only noise-hat randomness and mp3 coding). To compare dry vs chain in an export we need a deliberate "export dry" option (see the bridge ideas).
