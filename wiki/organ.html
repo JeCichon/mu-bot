@@ -1051,7 +1051,7 @@ body.nl-dragging,body.nl-dragging *{cursor:ew-resize!important;user-select:none!
 <div id="organ-sticky-header">
 <div id="bar">
   <div id="title-wrap">
-    <div id="title-row"><h1>TRICKNO · ORGAN</h1><span id="app-version" title="Which build of the organ this is. The number matches the section in the physics key and the commit message.">N38 · Dec 30</span></div>
+    <div id="title-row"><h1>TRICKNO · ORGAN</h1><span id="app-version" title="Which build of the organ this is. The number matches the section in the physics key and the commit message.">N39 · Dec 30</span></div>
     <span id="current-song-name" class="unsaved">· Untitled — unsaved</span>
   </div>
   <div class="sep"></div>
@@ -2364,18 +2364,19 @@ async function zipFiles(files){   // files:[{path,data:Blob|string}] → a plain
   return new Blob([...parts,...cen,end.buffer],{type:'application/zip'});
 }
 function exportSafe(o){try{return JSON.parse(JSON.stringify(o,(k,v)=>typeof v==='function'?undefined:v));}catch(e){return null;}}
-function exportGrTable(gr){   // 21.5 readings a second: time, then one column per compressor / limiter (dB of gain reduction)
-  const names={},cols=[];
+function exportGrTable(gr,dur){   // ≈21.5 readings a second on a fixed time grid: time, then one column per compressor / limiter (dB of gain reduction; 0 where nothing was passing through)
+  const cols=[];
   Object.keys(gr||{}).forEach(k=>{
     let nm=k==='master'?'master_comp':k==='wall'?'master_limiter':null;
     if(!nm){const id=k.slice(3),ci=channels.findIndex(c=>c.id===id);nm='ch'+ci+'_'+((channels[ci]&&channels[ci].suit)||'x')+'_comp';}
     cols.push([nm,gr[k]]);
   });
-  const SR=44100,dt=2048/SR,n=cols.reduce((m,c)=>Math.max(m,c[1].length),0);
-  const lines=['time_s,'+cols.map(c=>c[0]).join(',')];
-  for(let i=0;i<n;i++) lines.push(((i+1)*dt-0.05).toFixed(3)+','+cols.map(c=>c[1][i]===undefined?'':(+c[1][i]).toFixed(2)).join(','));
-  const sum={};cols.forEach(([nm,v])=>{const a=v.filter(x=>isFinite(x));if(!a.length) return;const mean=a.reduce((x,y)=>x+y,0)/a.length;
-    sum[nm]={meanDb:+mean.toFixed(2),maxDb:+Math.max(...a).toFixed(2),pctOver1dB:+(100*a.filter(x=>x>1).length/a.length).toFixed(1),pctOver3dB:+(100*a.filter(x=>x>3).length/a.length).toFixed(1),pctOver6dB:+(100*a.filter(x=>x>6).length/a.length).toFixed(1)};});
+  const SR=44100,dt=2048/SR,n=Math.ceil((dur||0)/dt)+1;
+  const grid=cols.map(([nm,v])=>{const a=new Float32Array(n),seen=new Uint8Array(n);v.forEach(([t,g])=>{const i=Math.round((t-0.05)/dt)-1;if(i>=0&&i<n){a[i]=Math.max(a[i],g);seen[i]=1;}});return{nm,a,seen};});
+  const lines=['time_s,'+grid.map(c=>c.nm).join(',')];
+  for(let i=0;i<n;i++) lines.push((i*dt).toFixed(3)+','+grid.map(c=>c.a[i].toFixed(2)).join(','));
+  const sum={};grid.forEach(c=>{const act=c.seen.reduce((x,y)=>x+y,0),a=Array.from(c.a);const mean=a.reduce((x,y)=>x+y,0)/n;
+    sum[c.nm]={meanDbOverWholeSong:+mean.toFixed(2),maxDb:+Math.max(...a).toFixed(2),pctTimeOver1dB:+(100*a.filter(x=>x>1).length/n).toFixed(1),pctTimeOver3dB:+(100*a.filter(x=>x>3).length/n).toFixed(1),pctTimeOver6dB:+(100*a.filter(x=>x>6).length/n).toFixed(1),pctTimeSoundPassing:+(100*act/n).toFixed(1)};});
   return{csv:lines.join('\n')+'\n',summary:sum};
 }
 function exportSettingsDoc(info){
@@ -2428,7 +2429,7 @@ async function runExport(format){
       if(dryBlob) setTimeout(()=>triggerDownload(dryBlob,songName+'_dry.'+format),400);
     } else {
       const d=new Date(),z=n=>String(n).padStart(2,'0'),stamp=d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())+'_'+z(d.getHours())+z(d.getMinutes());
-      const g=exportGrTable(info0.gr),info={format,loops:exportLoopsGet(),duration:buffer.duration,dry:!!dryBlob,grSummary:g.summary};
+      const g=exportGrTable(info0.gr,buffer.duration),info={format,loops:exportLoopsGet(),duration:buffer.duration,dry:!!dryBlob,grSummary:g.summary};
       const files=[{path:songName+'.'+format,data:wetBlob}];
       if(dryBlob) files.push({path:songName+'_dry.'+format,data:dryBlob});
       files.push({path:'settings.json',data:JSON.stringify(exportSettingsDoc(info),null,1)},
@@ -4839,7 +4840,7 @@ class WallProc extends AudioWorkletProcessor{
       const da=this.dl[this.di],db=this.dr[this.di];this.dl[this.di]=a;this.dr[this.di]=b;this.di=(this.di+1)%L;
       ol[i]=da*G;if(or)or[i]=db*G;
     }
-    if((this.cnt+=n)>=2048){this.port.postMessage(this.mn);this.cnt=0;this.mn=1;}
+    if((this.cnt+=n)>=2048){this.port.postMessage({g:this.mn,t:currentTime});this.cnt=0;this.mn=1;}
     return true;}
 }
 registerProcessor('trickno-wall',WallProc);`;
@@ -4863,7 +4864,7 @@ function wallEnsureWorklet(W){
   const p=(a.__wallMod=a.__wallMod||a.audioWorklet.addModule('data:application/javascript;base64,'+btoa(unescape(encodeURIComponent(WALL_SRC)))).catch(viaBlob));
   const ready=p.then(()=>{
     const nd=new AudioWorkletNode(a,'trickno-wall',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2],channelCount:2,channelCountMode:'explicit',processorOptions:wallParams()});   // start with the right settings: in an export nothing can be messaged in time
-    nd.port.onmessage=e=>{W.grLin=e.data;const R=a.__grRec;if(R) (R.wall=R.wall||[]).push(-20*Math.log10(Math.max(1e-6,e.data)));};
+    nd.port.onmessage=e=>{const m=e.data;W.grLin=m.g;const R=a.__grRec;if(R) (R.wall=R.wall||[]).push([m.t,-20*Math.log10(Math.max(1e-6,m.g))]);};
     W.inp.connect(nd);nd.connect(W.lG);W.node=nd;wallApply(W,false);
   }).catch(err=>{console.warn('Wall (limit mode) unavailable:',err);W.node=null;});
   if(a instanceof OfflineAudioContext) a.__wallReady=ready;
@@ -5091,7 +5092,7 @@ class CompProc extends AudioWorkletProcessor{
       const gain=Math.exp((mk-g)*0.11512925465);const m=mix*gain+(1-mix);
       ol[i]=xl[i]*m;if(or)or[i]=xr[i]*m;
     }
-    this.g=g;this.av=av;if((this.cnt+=n)>=2048){this.port.postMessage(this.mx);this.cnt=0;this.mx=0;}
+    this.g=g;this.av=av;if((this.cnt+=n)>=2048){this.port.postMessage({g:this.mx,t:currentTime});this.cnt=0;this.mx=0;}
     return true;}
 }
 registerProcessor('trickno-comp',CompProc);`;
@@ -5115,7 +5116,7 @@ function compEnsureWorklet(C){
   const p=(a.__compMod=a.__compMod||a.audioWorklet.addModule('data:application/javascript;base64,'+btoa(unescape(encodeURIComponent(COMP_SRC)))).catch(viaBlob));
   const ready=p.then(()=>{
     const nd=new AudioWorkletNode(a,'trickno-comp',{numberOfInputs:2,numberOfOutputs:1,outputChannelCount:[2],channelCount:2,channelCountMode:'explicit',processorOptions:compParams(C.st()||masterComp)});
-    nd.port.onmessage=e=>{C.grDb=e.data;const R=a.__grRec;if(R){const k=C.cid?'ch:'+C.cid:'master';(R[k]=R[k]||[]).push(e.data);}};
+    nd.port.onmessage=e=>{const m=e.data;C.grDb=m.g;const R=a.__grRec;if(R){const k=C.cid?'ch:'+C.cid:'master';(R[k]=R[k]||[]).push([m.t,m.g]);}};
     C.inp.connect(nd,0,0);C.hp.connect(nd,0,1);nd.connect(C.wetG);C.node=nd;compApply(C,false);
   }).catch(err=>{console.warn('Compressor unavailable:',err);C.node=null;});
   if(a instanceof OfflineAudioContext){(a.__compPs=a.__compPs||[]).push(ready);a.__compReady=Promise.all(a.__compPs);}

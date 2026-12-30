@@ -734,3 +734,15 @@ Export popup gets two checkboxes (remembered): **Save with settings in a song fo
 - Exports still ignore the A/B button on purpose.
 - Bug found on the way: offline channel compressors had no id, so their gain-reduction readings would have been filed under "master"; fixed.
 - Tested headless: wet/dry render, mock folder write (all 6 files), zip fallback opens cleanly. Not tested: the real Chrome folder picker (needs your click), MP3 encoding (the CDN is blocked here).
+
+---
+
+## N39 · Dec 30 — gain-reduction trace gets true timestamps
+- Found by reading Justin's first real export (`drawn_2026-12-30_1358`): a channel compressor only reports while sound passes through it, so for channels that go quiet the CSV's time axis slid out of step and the means were biased high. Now every reading carries the audio clock time, the CSV is laid on a fixed grid (0 where nothing passed), and the summary reports the mean over the whole song, `% of time over 1/3/6 dB` and `% of time sound was passing`. Live meters unchanged (tested).
+- Not reproducible in the test song (it never goes silent), so the gap handling is verified by logic, not by a real gap. First real check: Justin's next export.
+
+### First "ears" reading of drawn (export 2026-12-30_1358, WETTED by Machine on the main kick channel)
+- Wet vs dry: −12.5 vs −15.4 LUFS (+2.6 dB main section, +7.1 dB finale). Dry peaks at 0 dBFS (all raw channels summed), so use dry for relative comparison only.
+- Band change (wet − dry): 20–60 Hz +8.3, 60–120 +6.8, 120–500 ~+0.3, **500–2k −5.2**, 2–6k +6.0, 6–16k +8.9 dB.
+- Kick-synced: wet 30–60 Hz falls ≈19 dB about 0.2 s after each kick and recovers by ≈0.6 s (dry: steady). That is the "breathing".
+- Settings: 8 channel compressors are sidechained from a layer; several act as ducks (max gain reduction 30–37 dB on two channels). Master comp (Death Grips · abrasive) averages ≈8 dB of reduction, 64 % of the time over 6 dB.
