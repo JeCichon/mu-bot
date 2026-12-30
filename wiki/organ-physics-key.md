@@ -700,3 +700,18 @@ Version tag N32.
 | Room | air and silence; very light touch, almost no drive | Gemini (Birthday Song) — WHY? |
 | Machine | designed objects; pumping and hard limiting allowed; c wall | Glaze — Container |
 Phasing: Phase 2 = the four family roles; Phase 3 = per-drum chains + kick sidechain ducking the bass (one-click). Parked: circular / ring step view (one ring per drum, ring length = step count; clock-face / tree-ring metaphor; polyrhythm visible as gears).
+
+---
+
+## N36 · Dec 30 — Drum family roles (Drum Phase 2) + first "ears" session
+- Four new roles in the ROLE picker: **Storm, Ceremony, Room, Machine**. Each sets EQ + compressor + soft wall (including the wall flavour c / Zeno) in one pick. All values are **WEDGED** sketches from Justin's words and reference songs.
+  - Storm (double-bass roll, distorted lead): comp att 3 ms, rel 55 ms (recovers inside a roll gap), ratio 4; wall c, drive 6.
+  - Ceremony (high-speed precision, cutting): att 28 ms so the strike speaks first, rel 130, ratio 2.5; wall Zeno, drive 2; bright EQ.
+  - Room (gentle, thoughtful): ratio 1.5, att 40, rel 300, knee 12; wall Zeno, ceil −2, drive 0.
+  - Machine (destructive, oppressive): thr −28, ratio 8, att 1, rel 90 (pump allowed); wall c, drive 10; low shelf +3.5.
+- Role colours come from the EQ fit and come out as near neighbours (lavender); the names tell them apart. Revisit with the colour-system work.
+
+### Claudio (ears) — `wiki\Claudio\`
+- `listen.py` turns an mp3 into numbers and pictures (loudness, band shares, beat grid, per-4s table, spectrogram). It measures; Justin's ears decide. Detuning is deliberate (do not "correct" pitch).
+- Claude's check of `drawn.mp3` (matches the other chat's notes): −12.4 LUFS, true peak −0.55 dBTP, 93% of energy under 250 Hz (60–120 Hz alone 55%), crest 12–13 dB in the main section vs 7–8 dB in the finale (the finale is wall-limited; the main section is set by its spikes). Beat-synced dips are visible in the sub bands, but a kick's own decay looks the same, so signal alone cannot prove ducking.
+- Justin's vision: "a volcano of noise… beautiful sounds struggle their way out. Not in desperation but calm and patient listening bring out more details." Idea to test: slow sidechain ducking of the wash from the sounds that should surface (channel COMP SOURCE = the hidden channel; attack ~400 ms, release ~1.5 s, ratio 2, few dB).

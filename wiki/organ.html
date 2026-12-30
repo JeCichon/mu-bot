@@ -1049,7 +1049,7 @@ body.nl-dragging,body.nl-dragging *{cursor:ew-resize!important;user-select:none!
 <div id="organ-sticky-header">
 <div id="bar">
   <div id="title-wrap">
-    <div id="title-row"><h1>TRICKNO · ORGAN</h1><span id="app-version" title="Which build of the organ this is. The number matches the section in the physics key and the commit message.">N35 · Dec 29</span></div>
+    <div id="title-row"><h1>TRICKNO · ORGAN</h1><span id="app-version" title="Which build of the organ this is. The number matches the section in the physics key and the commit message.">N36 · Dec 30</span></div>
     <span id="current-song-name" class="unsaved">· Untitled — unsaved</span>
   </div>
   <div class="sep"></div>
@@ -5109,6 +5109,10 @@ const ROLES={
  'Lead':{lc:150,b:[[200,-2],[800,-1.5,1],[3000,2.5,1],[8000,1]],c:{thr:-18,ratio:3,att:10,rel:140,knee:6},w:{ceil:-1,drive:2}},
  'Drums':{lc:40,b:[[90,2.5],[350,-3,1.2],[4000,2.5,1],[10000,2]],c:{thr:-20,ratio:4,att:15,rel:100,knee:4},w:{ceil:-1,drive:3}},
  'Vocal-like Lead':{lc:100,b:[[180,-1.5],[350,-2,1],[3500,2,0.9],[11000,2.5]],c:{thr:-22,ratio:3,att:12,rel:160,knee:8},w:{ceil:-1,drive:1}},
+ 'Storm':{lc:45,b:[[100,2],[300,-3,1.2],[3500,2.5,1],[9000,1.5]],c:{thr:-22,ratio:4,att:3,rel:55,knee:4},w:{ceil:-1,drive:6,law:'c'}},
+ 'Ceremony':{lc:50,b:[[120,1.5],[400,-1.5,1],[4000,3,1],[10000,2.5]],c:{thr:-18,ratio:2.5,att:28,rel:130,knee:6},w:{ceil:-1,drive:2,law:'zeno'}},
+ 'Room':{lc:60,b:[[150,0],[400,-1,0.8],[3000,0.8,0.8],[12000,2]],c:{thr:-14,ratio:1.5,att:40,rel:300,knee:12},w:{ceil:-2,drive:0,law:'zeno'}},
+ 'Machine':{lc:35,b:[[80,3.5],[250,-3,1.5],[2500,2,1],[8000,1]],c:{thr:-28,ratio:8,att:1,rel:90,knee:2},w:{ceil:-1,drive:10,law:'c'}},
  'Fx':{lc:80,b:[[100,0],[500,0,1],[2500,0,1],[7000,1]],c:{thr:-10,ratio:1.3,att:30,rel:250,knee:12},w:{ceil:-1,drive:0}}
 };
 function roleBands(name){const R=ROLES[name];const x=[[R.lc,0],...R.b];return x.map((v,i)=>({f:v[0],g:v[1],q:v[2]||CEQ_DEF[i][3]}));}
@@ -5121,7 +5125,7 @@ function roleApply(ch,name){
   const R=ROLES[name];if(!R) return;const d=chDyn(ch);
   d.eq=roleEq(name);
   d.comp=compNormalize({...d.comp,on:true,thr:R.c.thr,ratio:R.c.ratio,att:R.c.att,rel:R.c.rel,knee:R.c.knee,auto:true,mix:100,low:20,pv:'',ps:''});
-  d.wall=wallNormalize({...d.wall,on:true,mode:'soft',ceil:R.w.ceil,drive:R.w.drive,pv:'',ps:''});
+  d.wall=wallNormalize({...d.wall,on:true,mode:'soft',law:R.w.law||'c',ceil:R.w.ceil,drive:R.w.drive,pv:'',ps:''});
   d.body=null;d.role=name;d.rs=roleSig(d);
 }
 const COMP_UP_KEY='trico_comp_presets';
